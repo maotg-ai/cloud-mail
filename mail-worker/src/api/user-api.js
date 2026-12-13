@@ -60,3 +60,8 @@ app.put('/user/setResend', async (c) => {
 	const data = await userService.setUserResend(c, await c.req.json());
 	return c.json(result.ok(data));
 });
+
+app.put('/user/setTenantAdmin', async (c) => {
+	const data = await userService.setTenantAdmin(c, await c.req.json());
+	return c.json(result.ok(data));
+});

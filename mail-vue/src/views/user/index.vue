@@ -118,7 +118,8 @@
                       </el-dropdown-item>
                       <el-dropdown-item v-else @click="restore(props.row)">{{ $t('restore') }}</el-dropdown-item>
                     </template>
-                    <el-dropdown-item v-if="userStore.user.type === 0" @click="openSetResend(props.row)" >{{ $t('resendUserConfig') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="userStore.user.type === 0 || userStore.user.isTenantAdmin" @click="openSetResend(props.row)" >{{ $t('resendUserConfig') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="userStore.user.type === 0 && props.row.tenantId" @click="toggleTenantAdmin(props.row)">{{ props.row.isTenantAdmin ? $t('unsetTenantAdmin') : $t('setTenantAdmin') }}</el-dropdown-item>
                     <el-dropdown-item @click="openAccountList(props.row.userId)" >{{ $t('account') }}</el-dropdown-item>
                     <el-dropdown-item @click="openDetails(props.row)" >{{ $t('details') }}</el-dropdown-item>
                   </el-dropdown-menu>
@@ -415,7 +416,8 @@ import {
   userRestore,
   userDeleteAccount,
   userAllAccount,
-  userSetResend
+  userSetResend,
+  userSetTenantAdmin
 } from '@/request/user.js'
 import {roleSelectUse} from "@/request/role.js";
 import {Icon} from "@iconify/vue";
@@ -1075,6 +1077,14 @@ function clearUserResend() {
     applyResendResult(data)
     ElMessage({message: t('resendClearSuccess'), type: 'success', plain: true})
   }).finally(() => settingLoading.value = false)
+}
+
+function toggleTenantAdmin(user) {
+  const next = !user.isTenantAdmin
+  userSetTenantAdmin({userId: user.userId, isTenantAdmin: next}).then(() => {
+    user.isTenantAdmin = next ? 1 : 0
+    ElMessage({message: t(next ? 'tenantAdminSetSuccess' : 'tenantAdminUnsetSuccess'), type: 'success', plain: true})
+  })
 }
 
 function refresh() {

@@ -45,3 +45,7 @@ export function userDeleteAccount(accountId) {
 export function userSetResend(params) {
     return http.put('/user/setResend', params)
 }
+
+export function userSetTenantAdmin(params) {
+    return http.put('/user/setTenantAdmin', params)
+}

@@ -84,6 +84,17 @@ const loginService = {
 			regKeyId = result?.regKeyId
 		}
 
+		// 租户管理员创建的注册码只能用于本租户域名注册，防跨租户/全局注册
+		if (regKeyId) {
+			const keyRow = await regKeyService.selectByCode(c, code);
+			if (keyRow?.userId) {
+				const creator = await userService.selectByIdIncludeDel(c, keyRow.userId);
+				if (creator?.tenantId && tenantRow?.tenantId !== creator.tenantId) {
+					throw new BizError('该注册码只能用于所属租户域名注册', 403);
+				}
+			}
+		}
+
 		const accountRow = await accountService.selectByEmailIncludeDel(c, email);
 
 		if (accountRow && accountRow.isDel === isDel.DELETE) {
@@ -267,6 +278,9 @@ const loginService = {
 		let authInfo = await c.env.kv.get(KvConst.AUTH_INFO + userRow.userId, { type: 'json' });
 
 		if (authInfo && (authInfo.user.email === userRow.email)) {
+
+			const { password: _p, salt: _s, resendToken: _r, ...safeUserRow } = userRow;
+			authInfo.user = safeUserRow;
 
 			if (authInfo.tokens.length > 10) {
 				authInfo.tokens.shift();

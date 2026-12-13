@@ -49,7 +49,10 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column :label="$t('tabStatus')" min-width="80">
+          <el-table-column :label="$t('tenantAdmins')" min-width="160" show-overflow-tooltip>
+          <template #default="props">{{ (props.row.admins || []).join(', ') || '-' }}</template>
+        </el-table-column>
+        <el-table-column :label="$t('tabStatus')" min-width="80">
             <template #default="props">
               <el-tag v-if="props.row.status === 1" type="success" disable-transitions>{{ $t('tenantEnabled') }}</el-tag>
               <el-tag v-else type="info" disable-transitions>{{ $t('tenantDisabled') }}</el-tag>
@@ -105,6 +108,9 @@
             {{ $t('tenantResendClear') }}
           </el-checkbox>
         </el-form-item>
+        <el-form-item :label="$t('tenantAdminEmail')">
+          <el-input v-model="form.adminEmail" :placeholder="$t('tenantAdminEmailPlaceholder')"/>
+        </el-form-item>
         <el-form-item :label="$t('tabStatus')">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0"
                      :active-text="$t('tenantEnabled')" :inactive-text="$t('tenantDisabled')"/>
@@ -150,7 +156,8 @@ const form = reactive({
   resendToken: '',
   resendConfigured: false,
   resendMask: '',
-  clearResend: false
+  clearResend: false,
+  adminEmail: ''
 })
 
 getList(true)
@@ -183,6 +190,7 @@ function resetForm() {
   form.resendConfigured = false
   form.resendMask = ''
   form.clearResend = false
+  form.adminEmail = ''
 }
 
 function openAdd() {
@@ -204,6 +212,7 @@ function openEdit(row) {
   form.resendConfigured = !!row.resendConfigured
   form.resendMask = row.resendMask || ''
   form.clearResend = false
+  form.adminEmail = (row.admins || [])[0] || ''
   showForm.value = true
 }
 
@@ -228,7 +237,8 @@ function submit() {
     expireTime: form.expireDate
         ? dayjs(form.expireDate).add(1, 'day').startOf('day').utc().format('YYYY-MM-DD HH:mm:ss')
         : null,
-    status: form.status
+    status: form.status,
+    adminEmail: form.adminEmail.trim()
   }
   // resendToken：新建直接带；编辑时勾清除传空串、填了新值传新值、都没动则不传（不改）
   if (!form.tenantId) {

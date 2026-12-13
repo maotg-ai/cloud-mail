@@ -7,6 +7,8 @@ import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { isDel } from '../const/entity-const';
 import { toUtc } from '../utils/date-uitil';
 import { maskToken, normalizeResendToken } from '../utils/token-mask';
+import tenantScope from './tenant-scope';
+import emailUtils from '../utils/email-utils';
 
 // 多租户（客户交付版）：一个租户 = 一个客户域名 + 品牌 + 配额。
 // 本 service 只依赖 entity/orm，避免与 login/account/setting service 循环引用。
@@ -66,12 +68,15 @@ const tenantService = {
 				.where(and(eq(account.isDel, isDel.NORMAL), eq(user.isDel, isDel.NORMAL)))
 				.groupBy(user.tenantId).all()
 		]);
+		const adminRows = await orm(c).select({ tenantId: user.tenantId, email: user.email }).from(user)
+			.where(and(eq(user.isTenantAdmin, 1), eq(user.isDel, isDel.NORMAL))).all();
 		const userMap = Object.fromEntries(userCounts.map(r => [r.tenantId, r.num]));
 		const accountMap = Object.fromEntries(accountCounts.map(r => [r.tenantId, r.num]));
 		for (const row of rows) {
 			row.userCount = userMap[row.tenantId] || 0;
 			row.accountCount = accountMap[row.tenantId] || 0;
 			row.expired = this.isExpired(row);
+			row.admins = adminRows.filter(r => r.tenantId === row.tenantId).map(r => r.email);
 		}
 		return rows.map(publicRow);
 	},
@@ -88,7 +93,10 @@ const tenantService = {
 			throw new BizError('Resend API Key 格式不正确');
 		}
 		const row = await orm(c).insert(tenant).values({ ...data, resendToken }).returning().get();
-		return publicRow(row);
+		await this.assignAdminByEmail(c, row, params.adminEmail);
+		const result = publicRow(row);
+		result.admins = await this.adminEmails(c, row.tenantId);
+		return result;
 	},
 
 	async update(c, params) {
@@ -114,7 +122,65 @@ const tenantService = {
 			data.resendToken = resendToken;
 		}
 		await orm(c).update(tenant).set(data).where(eq(tenant.tenantId, tenantId)).run();
-		return publicRow(await this.selectById(c, tenantId));
+		const updated = await this.selectById(c, tenantId);
+		await this.assignAdminByEmail(c, updated, params.adminEmail);
+		const result = publicRow(updated);
+		result.admins = await this.adminEmails(c, tenantId);
+		return result;
+	},
+
+	// 超级管理员在租户弹窗指定管理员邮箱：用户须已存在且域名与租户一致，
+	// 未归租户的同域名用户自动归入；已属其他租户则拒绝。
+	async assignAdminByEmail(c, tenantRow, adminEmail) {
+		const email = String(adminEmail || '').trim();
+		if (!email) return;
+		if (emailUtils.getDomain(email).toLowerCase() !== normalizeDomain(tenantRow.domain)) {
+			throw new BizError(`租户管理员邮箱必须是 @${tenantRow.domain} 域名下已注册的用户`);
+		}
+		const userRow = await orm(c).select().from(user)
+			.where(sql`${user.email} COLLATE NOCASE = ${email}`).get();
+		if (!userRow || userRow.isDel === isDel.DELETE) {
+			throw new BizError('租户管理员用户不存在，请先在用户列表创建该用户');
+		}
+		if (userRow.tenantId && userRow.tenantId !== tenantRow.tenantId) {
+			throw new BizError('该用户已属于其他租户');
+		}
+		await orm(c).update(user).set({ tenantId: tenantRow.tenantId, isTenantAdmin: 1 })
+			.where(eq(user.userId, userRow.userId)).run();
+	},
+
+	// 租户管理员查看自己的租户（受限版，不含完整 Key）
+	async getMy(c) {
+		const actor = await tenantScope.actor(c);
+		if (!actor.isTenantAdmin) {
+			throw new BizError('只有租户管理员可以查看租户设置', 403);
+		}
+		const row = await this.selectById(c, actor.tenantId);
+		if (!row) throw new BizError('租户不存在');
+		return { ...publicRow(row), expired: this.isExpired(row) };
+	},
+
+	// 租户管理员只能改品牌名/品牌色/共享 Resend Key，不能改域名/配额/到期/状态
+	async updateMy(c, params = {}) {
+		const actor = await tenantScope.actor(c);
+		if (!actor.isTenantAdmin) {
+			throw new BizError('只有租户管理员可以修改租户设置', 403);
+		}
+		const brandTitle = String(params.brandTitle || '').trim();
+		const brandColor = String(params.brandColor || '').trim();
+		if (brandColor && !COLOR_RE.test(brandColor)) {
+			throw new BizError('品牌色格式不正确，应为 #RRGGBB');
+		}
+		const data = { brandTitle, brandColor };
+		if (Object.prototype.hasOwnProperty.call(params, 'resendToken')) {
+			const resendToken = normalizeResendToken(params.resendToken);
+			if (resendToken === null) {
+				throw new BizError('Resend API Key 格式不正确');
+			}
+			data.resendToken = resendToken;
+		}
+		await orm(c).update(tenant).set(data).where(eq(tenant.tenantId, actor.tenantId)).run();
+		return this.getMy(c);
 	},
 
 	async delete(c, params) {
@@ -130,6 +196,12 @@ const tenantService = {
 		// 已删除用户残留的 tenant_id 一并清掉，避免悬空引用
 		await orm(c).update(user).set({ tenantId: 0 }).where(eq(user.tenantId, tenantId)).run();
 		await orm(c).delete(tenant).where(eq(tenant.tenantId, tenantId)).run();
+	},
+
+	async adminEmails(c, tenantId) {
+		const rows = await orm(c).select({ email: user.email }).from(user)
+			.where(and(eq(user.tenantId, tenantId), eq(user.isTenantAdmin, 1), eq(user.isDel, isDel.NORMAL))).all();
+		return rows.map(r => r.email);
 	},
 
 	selectById(c, tenantId) {

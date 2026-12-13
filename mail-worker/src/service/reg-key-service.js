@@ -6,6 +6,8 @@ import BizError from '../error/biz-error';
 import { toUtc } from '../utils/date-uitil';
 import userService from './user-service';
 import { t } from '../i18n/i18n.js';
+import tenantScope from './tenant-scope';
+import user from '../entity/user';
 
 const regKeyService = {
 
@@ -35,6 +37,7 @@ const regKeyService = {
 		if (!roleRow) {
 			throw new BizError(t('roleNotExist'));
 		}
+		await tenantScope.assertSafeRole(c, await tenantScope.actor(c), roleId);
 
 		const expireUtc = toUtc(expireTime)
 		if (!expireUtc.isValid()) {
@@ -47,13 +50,20 @@ const regKeyService = {
 
 	async delete(c, params) {
 		let {regKeyIds} = params;
-		regKeyIds = regKeyIds.split(',').map(id => Number(id));
+		regKeyIds = String(regKeyIds).split(',').map(id => Number(id)).filter(Boolean);
+		const actor = await tenantScope.actor(c);
+		if (actor.scoped) {
+			await orm(c).delete(regKey).where(and(inArray(regKey.regKeyId,regKeyIds), eq(regKey.userId, actor.userRow.userId))).run();
+			return;
+		}
 		await orm(c).delete(regKey).where(inArray(regKey.regKeyId,regKeyIds)).run();
 	},
 
 	async clearNotUse(c) {
 		const now = toUtc().format('YYYY-MM-DD HH:mm:ss')
-		await orm(c).delete(regKey).where(or(eq(regKey.count, 0), sql`datetime(${regKey.expireTime}) <= datetime(${now})`)).run();
+		const actor = await tenantScope.actor(c);
+		const cond = or(eq(regKey.count, 0), sql`datetime(${regKey.expireTime}) <= datetime(${now})`);
+		await orm(c).delete(regKey).where(actor.scoped ? and(cond, eq(regKey.userId, actor.userRow.userId)) : cond).run();
 	},
 
 	selectByCode(c, code) {
@@ -63,10 +73,13 @@ const regKeyService = {
 	async list(c, params) {
 
 		const {code} = params
+		const actor = await tenantScope.actor(c);
+		const conditions = [];
+		if (actor.scoped) conditions.push(eq(regKey.userId, actor.userRow.userId));
+		if (code) conditions.push(like(regKey.code, `${code}%`));
 		let query = orm(c).select().from(regKey)
-
-		if (code) {
-			query = query.where(like(regKey.code, `${code}%`))
+		if (conditions.length) {
+			query = query.where(conditions.length > 1 ? and(...conditions) : conditions[0])
 		}
 
 		const regKeyList = await query.orderBy(desc(regKey.regKeyId)).all();
@@ -106,6 +119,18 @@ const regKeyService = {
 
 	async history(c, params) {
 		const { regKeyId } = params;
+		const actor = await tenantScope.actor(c);
+		if (actor.scoped) {
+			const keyRow = await orm(c).select().from(regKey).where(eq(regKey.regKeyId, regKeyId)).get();
+			if (!keyRow || keyRow.userId !== actor.userRow.userId) {
+				throw new BizError('无权查看其他租户的注册码', 403);
+			}
+			const rows = await userService.listByRegKeyId(c, regKeyId);
+			const tenantEmails = await orm(c).select({ email: user.email }).from(user)
+				.where(eq(user.tenantId, actor.tenantId)).all();
+			const allowed = new Set(tenantEmails.map(r => r.email.toLowerCase()));
+			return rows.filter(r => allowed.has(String(r.email).toLowerCase()));
+		}
 		return userService.listByRegKeyId(c, regKeyId);
 	}
 }

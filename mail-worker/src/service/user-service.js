@@ -25,6 +25,7 @@ import userContext from '../security/user-context';
 import tenant from '../entity/tenant';
 import tenantService from './tenant-service';
 import { maskToken, normalizeResendToken } from '../utils/token-mask';
+import tenantScope from './tenant-scope';
 
 const userService = {
 
@@ -52,6 +53,12 @@ const userService = {
 		user.role = roleRow;
 		user.type = userRow.type;
 		user.tenantId = userRow.tenantId || 0;
+		user.isTenantAdmin = !!(userRow.isTenantAdmin && userRow.tenantId);
+		if (userRow.tenantId) {
+			const tenantRow = await tenantService.selectById(c, userRow.tenantId);
+			user.tenantName = tenantRow?.name || '';
+			user.tenantDomain = tenantRow?.domain || '';
+		}
 
 		if (c.env.admin === userRow.email) {
 			user.role = constant.ADMIN_ROLE
@@ -88,10 +95,8 @@ const userService = {
 		if (!userId) {
 			throw new BizError('缺少 userId');
 		}
-		const userRow = await this.selectById(c, userId);
-		if (!userRow) {
-			throw new BizError('用户不存在');
-		}
+		const actor = await tenantScope.actor(c);
+		const userRow = await tenantScope.assertUser(c, actor, userId);
 		const resendToken = normalizeResendToken(params?.resendToken);
 		if (resendToken === null) {
 			throw new BizError('Resend API Key 格式不正确');
@@ -180,7 +185,9 @@ const userService = {
 
 	async physicsDelete(c, params) {
 		let { userIds } = params;
-		userIds = userIds.split(',').map(Number);
+		userIds = String(userIds).split(',').map(Number).filter(Boolean);
+		const actor = await tenantScope.actor(c);
+		await tenantScope.assertUsers(c, actor, userIds);
 		await starService.removeByUserIds(c, userIds);
 		await accountService.physicsDeleteByUserIds(c, userIds);
 		await oauthService.deleteByUserIds(c, userIds);
@@ -227,9 +234,15 @@ const userService = {
 			conditions.push(eq(user.isDel, params.isDel));
 		}
 
-		const tenantId = Number(params.tenantId);
-		if (Number.isInteger(tenantId) && tenantId >= 0 && params.tenantId !== undefined && params.tenantId !== '') {
-			conditions.push(eq(user.tenantId, tenantId));
+		const actor = await tenantScope.actor(c);
+		if (actor.scoped) {
+			// 租户管理员只能看本租户用户（忽略前端传的 tenantId）
+			conditions.push(eq(user.tenantId, actor.tenantId));
+		} else {
+			const tenantId = Number(params.tenantId);
+			if (Number.isInteger(tenantId) && tenantId >= 0 && params.tenantId !== undefined && params.tenantId !== '') {
+				conditions.push(eq(user.tenantId, tenantId));
+			}
 		}
 
 
@@ -351,6 +364,7 @@ const userService = {
 	async setPwd(c, params) {
 
 		const { password, userId } = params;
+		await tenantScope.assertUser(c, await tenantScope.actor(c), userId);
 		await this.resetPassword(c, { password }, userId);
 		await c.env.kv.delete(KvConst.AUTH_INFO + userId);
 	},
@@ -358,6 +372,11 @@ const userService = {
 	async setStatus(c, params) {
 
 		const { status, userId } = params;
+		const actor = await tenantScope.actor(c);
+		await tenantScope.assertUser(c, actor, userId);
+		if (actor.scoped && Number(userId) === actor.userRow.userId) {
+			throw new BizError('不能禁用自己的账号', 403);
+		}
 
 		await orm(c)
 			.update(user)
@@ -373,6 +392,9 @@ const userService = {
 	async setType(c, params) {
 
 		const { type, userId } = params;
+		const actor = await tenantScope.actor(c);
+		await tenantScope.assertUser(c, actor, userId);
+		await tenantScope.assertSafeRole(c, actor, type);
 
 		const roleRow = await roleService.selectById(c, type);
 
@@ -456,6 +478,21 @@ const userService = {
 
 		let { email, type, password } = params;
 
+		const actor = await tenantScope.actor(c);
+		if (actor.scoped) {
+			const tenantRow = await tenantService.selectById(c, actor.tenantId);
+			tenantService.assertUsable(tenantRow);
+			if (emailUtils.getDomain(email).toLowerCase() !== String(tenantRow.domain).toLowerCase()) {
+				throw new BizError(`租户管理员只能添加 @${tenantRow.domain} 域名下的用户`, 403);
+			}
+			if (tenantRow.maxUsers > 0 && await tenantService.countUsers(c, actor.tenantId) >= tenantRow.maxUsers) {
+				throw new BizError('该租户用户数量已达上限，请联系管理员');
+			}
+			if (type !== undefined) {
+				await tenantScope.assertSafeRole(c, actor, type);
+			}
+		}
+
 		const emailDomain = emailUtils.getDomain(email).toLowerCase();
 		if (!c.env.domain.includes(emailDomain) && !await tenantService.selectByDomain(c, emailDomain)) {
 			throw new BizError(t('notEmailDomain'));
@@ -497,6 +534,24 @@ const userService = {
 		await accountService.insert(c, { userId: userId, email, type, name: emailUtils.getName(email) });
 	},
 
+	// 超级管理员设置/取消租户管理员（security 层已限定仅 env.admin 可达）
+	async setTenantAdmin(c, params) {
+		const userId = Number(params?.userId);
+		const flag = params?.isTenantAdmin ? 1 : 0;
+		const userRow = await this.selectById(c, userId);
+		if (!userRow) {
+			throw new BizError('用户不存在');
+		}
+		if (userRow.email === c.env.admin) {
+			throw new BizError('超级管理员不需要租户管理员标记');
+		}
+		if (flag && !userRow.tenantId) {
+			throw new BizError('该用户不属于任何租户，不能设为租户管理员');
+		}
+		await orm(c).update(user).set({ isTenantAdmin: flag }).where(eq(user.userId, userId)).run();
+		return { userId, isTenantAdmin: !!flag, tenantId: userRow.tenantId };
+	},
+
 	async resetDaySendCount(c) {
 		// 仅 UTC 0 点执行，便于配合每小时 cron
 		if (new Date().getUTCHours() !== 0) {
@@ -508,11 +563,13 @@ const userService = {
 	},
 
 	async resetSendCount(c, params) {
+		await tenantScope.assertUser(c, await tenantScope.actor(c), params.userId);
 		await orm(c).update(user).set({ sendCount: 0 }).where(eq(user.userId, params.userId)).run();
 	},
 
 	async restore(c, params) {
 		const { userId, type } = params
+		await tenantScope.assertUser(c, await tenantScope.actor(c), userId);
 		await orm(c)
 			.update(user)
 			.set({ isDel: isDel.NORMAL })

@@ -2,6 +2,7 @@ import BizError from '../error/biz-error';
 import verifyUtils from '../utils/verify-utils';
 import emailUtils from '../utils/email-utils';
 import userService from './user-service';
+import tenantScope from './tenant-scope';
 import emailService from './email-service';
 import orm from '../entity/orm';
 import account from '../entity/account';
@@ -253,6 +254,8 @@ const accountService = {
 
 		num = (num - 1) * size;
 
+		const actor = await tenantScope.actor(c);
+		await tenantScope.assertUser(c, actor, userId);
 		const userRow = await userService.selectByIdIncludeDel(c, userId);
 
 		const list = await orm(c).select().from(account).where(and(eq(account.userId, userId),ne(account.email,userRow.email))).limit(size).offset(num);
@@ -263,6 +266,12 @@ const accountService = {
 
 	async physicsDelete(c, params) {
 		const { accountId } = params
+		const actor = await tenantScope.actor(c);
+		if (actor.scoped) {
+			const accountRow = await orm(c).select().from(account).where(eq(account.accountId, accountId)).get();
+			if (!accountRow) throw new BizError('邮箱不存在');
+			await tenantScope.assertUser(c, actor, accountRow.userId);
+		}
 		await emailService.physicsDeleteByAccountId(c, accountId)
 		await orm(c).delete(account).where(eq(account.accountId, accountId)).run();
 	},

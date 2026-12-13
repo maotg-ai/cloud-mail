@@ -18,7 +18,17 @@ const dbInit = {
 		await this.v3_6DB(c);
 		await this.v3_7DB(c);
 		await this.v3_8DB(c);
+		await this.v3_9DB(c);
 		await userService.initAdmin(c);
+	},
+
+	// 租户管理员标记，幂等
+	async v3_9DB(c) {
+		try {
+			await c.env.db.prepare(`ALTER TABLE user ADD COLUMN is_tenant_admin INTEGER NOT NULL DEFAULT 0`).run();
+		} catch (e) {
+			console.warn(`sql skip:${e.message}`);
+		}
 	},
 
 	// 三级 Resend：user/tenant 各加 resend_token，全部幂等

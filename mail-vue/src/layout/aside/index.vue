@@ -35,7 +35,7 @@
           <Icon icon="fluent:settings-48-regular" width="20" height="20" />
           <span class="menu-name" style="margin-left: 16px">{{$t('settings')}}</span>
         </el-menu-item>
-        <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','tenant:query']">
+        <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','tenant:query','tenant:my']">
           <div>{{$t('manage')}}</div>
         </div>
         <el-menu-item @click="router.push({name: 'analysis'})" index="analysis" v-perm="'analysis:query'"
@@ -67,6 +67,11 @@
                       :class="route.meta.name === 'tenant' ? 'choose-item' : ''">
           <Icon icon="fluent:building-multiple-20-regular" width="20" height="20"/>
           <span class="menu-name" style="margin-left: 16px">{{$t('tenantManage')}}</span>
+        </el-menu-item>
+        <el-menu-item @click="router.push({name: 'my-tenant'})" index="my-tenant" v-perm="'tenant:my'"
+                      :class="route.meta.name === 'my-tenant' ? 'choose-item' : ''">
+          <Icon icon="fluent:building-multiple-20-regular" width="20" height="20"/>
+          <span class="menu-name" style="margin-left: 16px">{{$t('myTenant')}}</span>
         </el-menu-item>
         <el-menu-item @click="router.push({name: 'sys-setting'})" index="sys-setting" v-perm="'setting:query'"
                       :class="route.meta.name === 'sys-setting' ? 'choose-item' : ''">
