@@ -331,7 +331,10 @@ onBeforeUnmount(() => {
 }
 
 .user-details {
-  width: 250px;
+  /* 左右 16px 内边距避免配额标签贴菜单左边缘被裁切，宽度等比加宽保持内容区 250px */
+  width: 282px;
+  padding-left: 16px;
+  padding-right: 16px;
   font-size: 14px;
   display: grid;
   grid-template-columns: 1fr;
@@ -357,6 +360,8 @@ onBeforeUnmount(() => {
     width: 100%;
     display: grid;
     grid-template-columns: auto auto;
+    justify-content: space-between;
+    column-gap: 16px;
     margin-top: 10px;
 
     > div:first-child {
@@ -392,9 +397,8 @@ onBeforeUnmount(() => {
   .logout {
     margin-top: 20px;
     width: 100%;
-    padding-left: 10px;
-    padding-right: 10px;
-    padding-bottom: 10px;
+    /* 容器已有 16px 内边距，按钮与配额标签左右对齐 */
+    padding-bottom: 16px;
 
     .el-button {
       border-radius: 6px;
