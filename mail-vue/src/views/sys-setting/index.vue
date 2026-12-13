@@ -8,7 +8,7 @@
         <div class="card-grid">
           <!-- Basic Settings Card -->
           <div class="settings-card">
-            <div class="card-title">{{ $t('websiteSetting') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:options-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('websiteSetting') }}</div><div class="card-head-desc">{{ $t('websiteSettingDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div><span>{{ $t('websiteReg') }}</span></div>
@@ -88,7 +88,7 @@
 
           <!-- Personalization Settings Card -->
           <div class="settings-card">
-            <div class="card-title">{{ $t('customization') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:paint-brush-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('customization') }}</div><div class="card-head-desc">{{ $t('customizationDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div class="title-item"><span>{{ $t('websiteTitle') }}</span></div>
@@ -137,7 +137,7 @@
 
           <!-- Email Sending Settings Card -->
           <div class="settings-card">
-            <div class="card-title">{{ $t('emailSetting') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:mail-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('emailSetting') }}</div><div class="card-head-desc">{{ $t('emailSettingDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div><span>{{ $t('receiveEmail') }}</span></div>
@@ -221,7 +221,7 @@
           </div>
 
           <div class="settings-card">
-            <div class="card-title">{{ $t('emailPush') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:alert-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('emailPush') }}</div><div class="card-head-desc">{{ $t('emailPushDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div><span>{{ $t('tgBot') }}</span></div>
@@ -264,7 +264,7 @@
 
           <!-- Object Storage Card -->
           <div class="settings-card">
-            <div class="card-title">{{ $t('oss') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:database-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('oss') }}</div><div class="card-head-desc">{{ $t('ossDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div>
@@ -291,7 +291,7 @@
 
           <!-- Turnstile Verification Card -->
           <div class="settings-card">
-            <div class="card-title">{{ $t('turnstileSetting') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:shield-checkmark-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('turnstileSetting') }}</div><div class="card-head-desc">{{ $t('turnstileSettingDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div><span>{{ $t('signUpVerification') }}</span></div>
@@ -372,7 +372,7 @@
           </div>
 
           <div class="settings-card">
-            <div class="card-title">{{ $t('noticeTitle') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:megaphone-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('noticeTitle') }}</div><div class="card-head-desc">{{ $t('noticeTitleDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div><span>{{ $t('noticePopup') }}</span></div>
@@ -395,7 +395,7 @@
           </div>
 
           <div class="settings-card">
-            <div class="card-title">Workers AI</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:sparkle-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">Workers AI</div><div class="card-head-desc">{{ $t('workersAiDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item">
                 <div><span>{{ $t('codeRecognition') }}</span></div>
@@ -417,7 +417,7 @@
 
           <!-- OAuth Login Card -->
           <div class="settings-card">
-            <div class="card-title">{{ $t('oauthLogin') }}</div>
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:plug-connected-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('oauthLogin') }}</div><div class="card-head-desc">{{ $t('oauthLoginDesc') }}</div></div></div>
             <div class="card-content">
               <div class="setting-item" v-for="p in oauthPlatforms" :key="p.key">
                 <div>
@@ -1740,18 +1740,18 @@ function editSetting(settingForm, refreshStatus = true) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px;
-  gap: 20px;
+  padding: 28px 24px 40px;
+  gap: 22px;
   @media (max-width: 1023px) {
-    gap: 15px;
-    padding: 15px;
+    gap: 16px;
+    padding: 16px 14px 32px;
   }
 }
 
 .background {
   width: 249px;
   height: 140px;
-  border-radius: 4px;
+  border-radius: 12px;
   border: 1px solid var(--light-border);
   @media (max-width: 500px) {
     width: 160px;
@@ -1766,51 +1766,125 @@ function editSetting(settingForm, refreshStatus = true) {
 }
 
 .bot-verify-select {
-  margin-left: 10px;
+  margin-left: 0;
 }
 
 .settings-card {
-  background-color: var(--el-bg-color);
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color);
-  transition: all 300ms;
+  background-color: var(--card-bg, var(--el-bg-color));
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--brand-color) 8%, var(--el-border-color));
+  box-shadow: 0 6px 24px rgba(49, 46, 129, 0.06), 0 1px 3px rgba(49, 46, 129, 0.04);
+  transition: box-shadow 300ms;
   overflow: hidden;
-  max-width: 900px;
+  max-width: 860px;
   width: 100%;
+
+  &:hover {
+    box-shadow: 0 10px 32px rgba(49, 46, 129, 0.09), 0 2px 6px rgba(49, 46, 129, 0.05);
+  }
 }
 
 
 .card-title {
-  font-size: 15px;
-  font-weight: bold;
-  padding: 15px 20px 12px;
-  border-bottom: 1px solid var(--el-border-color);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-color) 7%, var(--el-border-color));
+
+  .card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    color: #fff;
+    background: var(--brand-gradient);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-color) 35%, transparent);
+  }
+
+  .card-head-text {
+    min-width: 0;
+  }
+
+  .card-head-name {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .card-head-desc {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--el-text-color-secondary);
+    margin-top: 1px;
+  }
+
+  @media (max-width: 640px) {
+    padding: 16px 18px 12px;
+  }
 }
 
 .card-content {
-  padding: 20px;
+  padding: 8px 24px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+
+  @media (max-width: 640px) {
+    padding: 6px 18px 12px;
+  }
 }
 
 .setting-item {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 8px 2px;
   font-weight: normal;
+  border-bottom: 1px dashed color-mix(in srgb, var(--brand-color) 9%, var(--el-border-color));
+
+  &:last-child {
+    border-bottom: none;
+  }
 
   > div:first-child {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
+    font-size: 14px;
+    min-width: 0;
   }
 
   > div:last-child {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    justify-items: flex-end;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
     font-weight: normal;
+    min-width: 0;
+  }
+
+  /* 状态文字做成胶囊（已启用/已关闭/保留天数等） */
+  .forward > span,
+  > div:last-child > span {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--brand-color);
+    background: color-mix(in srgb, var(--brand-color) 9%, transparent);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    gap: 10px;
+    min-height: 48px;
   }
 }
 
@@ -1989,24 +2063,24 @@ function editSetting(settingForm, refreshStatus = true) {
 }
 
 .bot-verify {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 
   span {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color-light);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    max-width: 220px;
     min-width: 0;
-  }
-
-  .el-button {
-    width: 48px;
-    margin: 0 0 0 10px;
   }
 }
 
@@ -2047,19 +2121,15 @@ function editSetting(settingForm, refreshStatus = true) {
 }
 
 .forward {
-  span {
-    display: flex;
-    align-items: center;
-  }
-
-  .el-button {
-    width: 48px;
-    margin: 0 0 0 10px;
-  }
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .opt-button {
   width: fit-content !important;
+  min-width: 38px;
+  border-radius: 10px !important;
 }
 
 .email-prefix {
@@ -2083,36 +2153,32 @@ function editSetting(settingForm, refreshStatus = true) {
 }
 
 .r2domain {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
   align-items: center;
-
-  .storage-type {
-    margin-right: 3px;
-  }
+  gap: 10px;
 
   span {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-
-  .el-button {
-    width: 48px;
-    margin: 0 0 0 10px;
-  }
 }
 
 .personalized {
-  align-items: start;
+  align-items: center;
+  padding: 14px 2px;
 
   > div:last-child {
     display: flex;
-    justify-content: end;
+    justify-content: flex-end;
+    gap: 10px;
+  }
 
-    .el-button {
-      margin-left: 10px;
-      margin-top: 0;
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+
+    > div:last-child {
+      justify-content: flex-start;
     }
   }
 }
@@ -2163,19 +2229,22 @@ function editSetting(settingForm, refreshStatus = true) {
 
 .email-title {
   font-weight: normal !important;
-  display: grid;
+  display: flex;
   gap: 10px;
-  grid-template-columns: 1fr auto;
   align-items: center;
 
   span {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--brand-color);
+    background: color-mix(in srgb, var(--brand-color) 9%, transparent);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .el-button {
-    margin-top: 0;
+    max-width: 260px;
   }
 }
 
@@ -2188,8 +2257,11 @@ function editSetting(settingForm, refreshStatus = true) {
 }
 
 form .el-button {
-  margin-top: 10px;
+  margin-top: 14px;
   width: 100%;
+  height: 40px;
+  border-radius: 11px;
+  font-weight: 600;
 }
 
 .el-switch {
@@ -2198,13 +2270,31 @@ form .el-button {
 
 
 :deep(.el-button--small) {
-  margin-top: 2px !important;
-  margin-bottom: 2px !important;
-  height: 24px;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  height: 32px;
+  padding: 0 12px;
+}
+
+:deep(.el-select) {
+  min-width: 104px;
 }
 
 :deep(.el-select__wrapper) {
-  min-height: 28px;
+  min-height: 34px;
+  border-radius: 10px;
+}
+
+:deep(.el-input-number) {
+  width: 132px;
+}
+
+:deep(.el-input-number .el-input__wrapper) {
+  border-radius: 10px;
+}
+
+:deep(.el-dialog) {
+  border-radius: 16px;
 }
 
 </style>
