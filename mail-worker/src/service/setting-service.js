@@ -223,6 +223,23 @@ const settingService = {
 		}
 		const tenantRow = await tenantService.matchByHost(c, host).catch(() => null);
 
+		// 域名下拉：Host 命中租户只显示该租户域名（品牌隔离）；
+		// 未命中则 env 域名 + 所有启用租户域名，租户用户也能在主站登录/注册
+		let domainList;
+		if (tenantRow) {
+			domainList = ['@' + tenantRow.domain];
+		} else {
+			const tenantDomains = await tenantService.enabledDomains(c).catch(() => []);
+			const seen = new Set();
+			domainList = [...settingRow.domainList, ...tenantDomains.map(domain => '@' + domain)]
+				.filter(item => {
+					const key = item.toLowerCase();
+					if (seen.has(key)) return false;
+					seen.add(key);
+					return true;
+				});
+		}
+
 		return {
 			register: settingRow.register,
 			title: tenantRow?.brandTitle || settingRow.title,
@@ -239,7 +256,7 @@ const settingService = {
 			siteKey: settingRow.siteKey,
 			background: settingRow.background,
 			loginOpacity: settingRow.loginOpacity,
-			domainList: settingRow.loginDomain === 1 && !token ? [] : (tenantRow ? ['@' + tenantRow.domain] : settingRow.domainList),
+			domainList: settingRow.loginDomain === 1 && !token ? [] : domainList,
 			regKey: settingRow.regKey,
 			regVerifyOpen: settingRow.regVerifyOpen,
 			addVerifyOpen: settingRow.addVerifyOpen,

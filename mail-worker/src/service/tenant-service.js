@@ -167,6 +167,13 @@ const tenantService = {
 		return matched;
 	},
 
+	// 所有启用租户的域名（登录/注册页域名下拉用）
+	async enabledDomains(c) {
+		const rows = await orm(c).select({ domain: tenant.domain }).from(tenant)
+			.where(eq(tenant.status, 1)).orderBy(asc(tenant.tenantId)).all();
+		return rows.map(row => normalizeDomain(row.domain)).filter(Boolean);
+	},
+
 	isExpired(row) {
 		return !!(row?.expireTime && !toUtc(row.expireTime).isAfter(toUtc()));
 	},
