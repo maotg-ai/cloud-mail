@@ -2,7 +2,6 @@ import BizError from '../error/biz-error';
 import verifyUtils from '../utils/verify-utils';
 import emailUtils from '../utils/email-utils';
 import userService from './user-service';
-import tenantScope from './tenant-scope';
 import emailService from './email-service';
 import orm from '../entity/orm';
 import account from '../entity/account';
@@ -13,7 +12,6 @@ import turnstileService from './turnstile-service';
 import roleService from './role-service';
 import { t } from '../i18n/i18n';
 import verifyRecordService from './verify-record-service';
-import tenantService from './tenant-service';
 
 const accountService = {
 
@@ -38,7 +36,7 @@ const accountService = {
 		}
 
 		const emailDomain = emailUtils.getDomain(email).toLowerCase();
-		if (!c.env.domain.includes(emailDomain) && !await tenantService.selectByDomain(c, emailDomain)) {
+		if (!c.env.domain.includes(emailDomain)) {
 			throw new BizError(t('notExistDomain'));
 		}
 
@@ -70,11 +68,6 @@ const accountService = {
 
 		const userRow = await userService.selectById(c, userId);
 		const roleRow = await roleService.selectById(c, userRow.type);
-
-		// 租户用户：只能加租户域名、受账号上限与租户状态约束（超级管理员不属租户，不受影响）
-		if (userRow.email !== c.env.admin) {
-			await tenantService.checkAddAccount(c, userRow, emailDomain);
-		}
 
 		if (userRow.email !== c.env.admin) {
 
@@ -254,8 +247,6 @@ const accountService = {
 
 		num = (num - 1) * size;
 
-		const actor = await tenantScope.actor(c);
-		await tenantScope.assertUser(c, actor, userId);
 		const userRow = await userService.selectByIdIncludeDel(c, userId);
 
 		const list = await orm(c).select().from(account).where(and(eq(account.userId, userId),ne(account.email,userRow.email))).limit(size).offset(num);
@@ -266,12 +257,6 @@ const accountService = {
 
 	async physicsDelete(c, params) {
 		const { accountId } = params
-		const actor = await tenantScope.actor(c);
-		if (actor.scoped) {
-			const accountRow = await orm(c).select().from(account).where(eq(account.accountId, accountId)).get();
-			if (!accountRow) throw new BizError('邮箱不存在');
-			await tenantScope.assertUser(c, actor, accountRow.userId);
-		}
 		await emailService.physicsDeleteByAccountId(c, accountId)
 		await orm(c).delete(account).where(eq(account.accountId, accountId)).run();
 	},

@@ -70,7 +70,7 @@
           <div>{{ $t('noMoreData') }}</div>
         </div>
         <div class="empty" v-if="noLoading && accounts.length === 0">
-          <el-empty :description="$t('noMessagesFound')"/>
+          <el-empty :image-size="160" :description="$t('noMessagesFound')"><template #image><EmptyArt /></template></el-empty>
         </div>
       </div>
 
@@ -142,6 +142,7 @@ import {sleep} from "@/utils/time-utils.js"
 import {refreshWebsiteConfig} from "@/utils/website-config.js";
 import {isEmail} from "@/utils/verify-utils.js";
 import {useSettingStore} from "@/store/setting.js";
+import EmptyArt from "@/components/brand/empty-art.vue";
 import {useAccountStore} from "@/store/account.js";
 import {useEmailStore} from "@/store/email.js";
 import {useUserStore} from "@/store/user.js";

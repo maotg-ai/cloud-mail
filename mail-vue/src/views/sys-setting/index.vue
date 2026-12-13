@@ -1044,9 +1044,7 @@ function getSettings() {
   settingReady.value = false
   settingQuery().then(settingData => {
     setting.value = settingData
-    // settingQuery 的 domainList 只有 env 域名，覆盖 store 会抹掉租户域名；
-    // 改走 websiteConfig 刷新（env + 启用租户域名）
-    refreshWebsiteConfig().then(() => {
+            refreshWebsiteConfig().then(() => {
       if (!settingStore.domainList.includes(resendTokenForm.domain)) {
         resendTokenForm.domain = settingStore.domainList[0]
       }

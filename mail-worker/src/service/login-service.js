@@ -19,7 +19,6 @@ import dayjs from 'dayjs';
 import { toUtc } from '../utils/date-uitil';
 import { t } from '../i18n/i18n.js';
 import verifyRecordService from './verify-record-service';
-import tenantService from './tenant-service';
 
 const loginService = {
 
@@ -63,9 +62,7 @@ const loginService = {
 		}
 
 		const emailDomain = emailUtils.getDomain(email).toLowerCase();
-		const tenantRow = await tenantService.checkRegister(c, emailDomain);
-
-		if (!tenantRow && !c.env.domain.includes(emailDomain)) {
+		if (!c.env.domain.includes(emailDomain)) {
 			throw new BizError(t('notEmailDomain'));
 		}
 
@@ -82,17 +79,6 @@ const loginService = {
 			const result = await this.handleOpenOptional(c, regKey, code)
 			type = result?.type
 			regKeyId = result?.regKeyId
-		}
-
-		// 租户管理员创建的注册码只能用于本租户域名注册，防跨租户/全局注册
-		if (regKeyId) {
-			const keyRow = await regKeyService.selectByCode(c, code);
-			if (keyRow?.userId) {
-				const creator = await userService.selectByIdIncludeDel(c, keyRow.userId);
-				if (creator?.tenantId && tenantRow?.tenantId !== creator.tenantId) {
-					throw new BizError('该注册码只能用于所属租户域名注册', 403);
-				}
-			}
 		}
 
 		const accountRow = await accountService.selectByEmailIncludeDel(c, email);
@@ -162,7 +148,7 @@ const loginService = {
 		let userId
 
 		try {
-			userId = await userService.insert(c, { email, regKeyId, password: hash, salt, type: type || defType, tenantId: tenantRow?.tenantId || 0 });
+			userId = await userService.insert(c, { email, regKeyId, password: hash, salt, type: type || defType, tenantId: 0 });
 			await accountService.insert(c, { userId: userId, email, name: emailUtils.getName(email) });
 		} catch (error) {
 			if (consumedCode) {
@@ -270,17 +256,12 @@ const loginService = {
 			throw new BizError(t('IncorrectPwd'));
 		}
 
-		await tenantService.checkLogin(c, userRow);
-
 		const uuid = uuidv4();
 		const jwt = await JwtUtils.generateToken(c,{ userId: userRow.userId, token: uuid, gen: constant.AUTH_GEN });
 
 		let authInfo = await c.env.kv.get(KvConst.AUTH_INFO + userRow.userId, { type: 'json' });
 
 		if (authInfo && (authInfo.user.email === userRow.email)) {
-
-			const { password: _p, salt: _s, resendToken: _r, ...safeUserRow } = userRow;
-			authInfo.user = safeUserRow;
 
 			if (authInfo.tokens.length > 10) {
 				authInfo.tokens.shift();

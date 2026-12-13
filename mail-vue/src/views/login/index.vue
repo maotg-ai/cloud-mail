@@ -11,8 +11,14 @@
       <div class="x5 cloud"></div>
     </div>
     <div v-else :style="background"></div>
+    <div class="art-panel" v-if="!settingStore.settings.background">
+      <div class="art-brand"><MailyLogo :size="44" /><span>{{ settingStore.settings.title }}</span></div>
+      <LoginArt />
+      <div class="art-slogan">让每一封邮件，都准时抵达。</div>
+    </div>
     <div class="form-wrapper">
       <div class="container">
+        <div class="form-logo"><MailyLogo :size="52" /></div>
         <span class="form-title">{{ settingStore.settings.title }}</span>
         <span class="form-desc" v-if="show === 'login'">{{ $t('loginTitle') }}</span>
         <span class="form-desc" v-else>{{ $t('regTitle') }}</span>
@@ -172,6 +178,8 @@ import {useI18n} from "vue-i18n";
 import {oauthBindUser, oauthLinuxDoLogin, oauthGithubLogin, oauthGoogleLogin} from "@/request/ouath.js";
 import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
 import loading from "@/components/loading/index.vue";
+import MailyLogo from "@/components/brand/maily-logo.vue";
+import LoginArt from "@/components/brand/login-art.vue";
 
 const {t} = useI18n();
 const accountStore = useAccountStore();
@@ -955,4 +963,10 @@ function submitRegister() {
   top: -90px;
 }
 
+
+.art-panel{position:fixed;left:0;top:0;height:100%;width:56%;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px;pointer-events:none}
+.art-brand{display:flex;align-items:center;gap:12px;color:#fff;font-size:26px;font-weight:800;letter-spacing:.5px}
+.art-slogan{color:rgba(224,231,255,.92);font-size:17px;letter-spacing:3px}
+.form-logo{display:flex;justify-content:center;margin-bottom:10px}
+@media (max-width:1024px){.art-panel{display:none}}
 </style>

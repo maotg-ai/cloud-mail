@@ -28,8 +28,6 @@ import forwardMime from '../utils/forward-mime';
 import verifyUtils from '../utils/verify-utils';
 import { notifyMailWsFromContext } from '../websocket/notify';
 import proxyService from './proxy-service';
-import tenantService from './tenant-service';
-import tenantScope from './tenant-scope';
 
 const emailService = {
 
@@ -500,12 +498,8 @@ const emailService = {
 		}
 
 		const domain = emailUtils.getDomain(accountRow.email);
-		// 三级 Resend 配置解析：用户单独配置 → 租户共享配置 → 系统按域名共享配置
+		// 两级 Resend 配置解析：用户单独配置 → 系统按域名共享配置
 		let resendToken = String(userRow.resendToken || '').trim();
-		if (!resendToken && userRow.tenantId) {
-			const tenantRow = await tenantService.selectById(c, userRow.tenantId);
-			resendToken = String(tenantRow?.resendToken || '').trim();
-		}
 		if (!resendToken) {
 			resendToken = resendTokens[domain];
 		}
@@ -578,7 +572,7 @@ const emailService = {
 		};
 
 		// 全部站内收件人走本地投递；站外发送解析到 Resend token 就走 Resend
-		// （个人/租户配置才有意义），无 token 时走原有 Cloudflare 发信路径。
+		// （个人配置才有意义），无 token 时走原有 Cloudflare 发信路径。
 		let deliveries;
 		if (allInternal) {
 			deliveries = this.sendInternal(c, context);
@@ -1244,16 +1238,7 @@ const emailService = {
 
 	async physicsDelete(c, params) {
 		let { emailIds } = params;
-		emailIds = String(emailIds).split(',').map(Number).filter(Boolean);
-		const actor = await tenantScope.actor(c);
-		if (actor.scoped && emailIds.length) {
-			const rows = await orm(c).select({ emailId: email.emailId, tenantId: user.tenantId }).from(email)
-				.leftJoin(user, eq(email.userId, user.userId))
-				.where(inArray(email.emailId, emailIds)).all();
-			if (rows.length !== emailIds.length || rows.some(r => r.tenantId !== actor.tenantId)) {
-				throw new BizError('无权删除其他租户的邮件', 403);
-			}
-		}
+		emailIds = emailIds.split(',').map(Number);
 		await attService.removeByEmailIds(c, emailIds);
 		await starService.removeByEmailIds(c, emailIds);
 		await orm(c).delete(email).where(inArray(email.emailId, emailIds)).run();
@@ -1318,11 +1303,6 @@ const emailService = {
 
 		const filters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate });
 		const countFilters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate, withCursor: false });
-		const actor = await tenantScope.actor(c);
-		if (actor.scoped) {
-			filters.push(eq(user.tenantId, actor.tenantId));
-			countFilters.push(eq(user.tenantId, actor.tenantId));
-		}
 		const searchUser = Boolean(text?.trim() && searchType === 'user');
 		const columns = full ? emailListColumns : emailBriefColumns;
 
@@ -1334,7 +1314,7 @@ const emailService = {
 		if (listWhere) query.where(listWhere);
 
 		// count 不搜用户时无需 join user
-		const queryCount = userEmail || searchUser || actor.scoped
+		const queryCount = userEmail || searchUser
 			? orm(c).select({ total: count() })
 				.from(email)
 				.leftJoin(user, eq(email.userId, user.userId))
@@ -1350,13 +1330,13 @@ const emailService = {
 
 		const listQuery = query.limit(size).all();
 		const totalQuery = queryCount.get();
-		const latestEmailQuery = (actor.scoped
-			? orm(c).select({ emailId: email.emailId, accountId: email.accountId, userId: email.userId })
-				.from(email).leftJoin(user, eq(email.userId, user.userId))
-				.where(and(eq(email.type, emailConst.type.RECEIVE), eq(user.tenantId, actor.tenantId)))
-			: orm(c).select({ emailId: email.emailId, accountId: email.accountId, userId: email.userId })
-				.from(email).where(eq(email.type, emailConst.type.RECEIVE))
-		).orderBy(desc(email.emailId)).limit(1).get();
+		const latestEmailQuery = orm(c).select({
+			emailId: email.emailId,
+			accountId: email.accountId,
+			userId: email.userId,
+		}).from(email)
+			.where(eq(email.type, emailConst.type.RECEIVE))
+			.orderBy(desc(email.emailId)).limit(1).get();
 
 		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
 
@@ -1380,7 +1360,6 @@ const emailService = {
 	async allEmailLatest(c, params) {
 
 		const { emailId } = params;
-		const actor = await tenantScope.actor(c);
 
 		let list = await orm(c).select({ ...emailListColumns, userEmail: user.email }).from(email)
 			.leftJoin(user, eq(email.userId, user.userId))
@@ -1388,8 +1367,7 @@ const emailService = {
 				and(
 					gt(email.emailId, emailId),
 					eq(email.type, emailConst.type.RECEIVE),
-					ne(email.status, emailConst.status.SAVING),
-					...(actor.scoped ? [eq(user.tenantId, actor.tenantId)] : [])
+					ne(email.status, emailConst.status.SAVING)
 				))
 			.orderBy(desc(email.emailId))
 			.limit(50);
@@ -1522,11 +1500,6 @@ const emailService = {
 		if (startTime && endTime) {
 			conditions.push(gte(email.createTime,`${startTime}`))
 			conditions.push(lte(email.createTime,`${endTime}`))
-		}
-
-		const actor = await tenantScope.actor(c);
-		if (actor.scoped) {
-			conditions.push(sql`${email.userId} IN (SELECT user_id FROM user WHERE tenant_id = ${actor.tenantId})`);
 		}
 
 		if (conditions.length === 0) {

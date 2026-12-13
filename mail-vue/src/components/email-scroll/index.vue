@@ -54,6 +54,7 @@
                 <Icon v-else icon="solar:star-line-duotone" width="18" height="18"/>
               </div>
               <div v-if="!showStar"></div>
+              <div class="sender-avatar" :style="{background: avatarBg(item)}">{{ avatarText(item) }}</div>
               <div class="title" :class="accountShow ? 'title-column' : 'title-column'">
 
                 <div class="email-sender" :style=" (showStatus ? 'gap: 10px;' : '') + ((item.unread === EmailUnreadEnum.UNREAD && showUnread)  ? 'font-weight: bold' : '')">
@@ -139,7 +140,7 @@
                        :showUserInfo="showUserInfo"
                        :type="type"/>
       <div class="empty" v-if="noLoading && emailList.length === 0 && !loading">
-        <el-empty :image-size="isMobile ? 120 : null" :description="$t('noMessagesFound')"/>
+        <el-empty :image-size="190" :description="$t('noMessagesFound')"><template #image><EmptyArt /></template></el-empty>
       </div>
     </div>
     <el-dropdown
@@ -239,6 +240,7 @@ import {Icon} from "@iconify/vue";
 import skeletonBlock from "@/components/email-scroll/skeleton/index.vue"
 import {computed, onActivated, reactive, ref, watch, nextTick, onMounted, onUnmounted } from "vue";
 import {useEmailStore} from "@/store/email.js";
+import EmptyArt from "@/components/brand/empty-art.vue";
 import {useUiStore} from "@/store/ui.js";
 import {useSettingStore} from "@/store/setting.js";
 import {sleep} from "@/utils/time-utils.js"
@@ -970,6 +972,17 @@ function renderHighlight(value) {
   return html
 }
 
+
+function avatarText(item) {
+  const src = (item.name || item.sendEmail || item.toEmail || '?').trim()
+  return src.charAt(0).toUpperCase()
+}
+function avatarBg(item) {
+  const src = item.sendEmail || item.name || item.toEmail || ''
+  let h = 0
+  for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) % 360
+  return `linear-gradient(135deg, hsl(${h} 72% 52%), hsl(${(h + 48) % 360} 78% 44%))`
+}
 </script>
 <style lang="scss" scoped>
 :deep(.search-hit) {
@@ -1449,4 +1462,7 @@ ul {
   margin: 0;
 }
 
+
+.sender-avatar{flex:none;width:34px;height:34px;margin:0 10px 0 2px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;box-shadow:0 3px 8px rgba(30,27,75,.22)}
+@media (max-width:767px){.sender-avatar{width:30px;height:30px;font-size:13px;margin-right:8px}}
 </style>

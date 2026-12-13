@@ -18,7 +18,6 @@ const user = sqliteTable('user', {
 	sendCount: text('send_count').default(0),
 	regKeyId: integer('reg_key_id').default(0).notNull(),
 	tenantId: integer('tenant_id').default(0).notNull(),
-	isTenantAdmin: integer('is_tenant_admin').default(0).notNull(),
 	resendToken: text('resend_token').default('').notNull(),
 	isDel: integer('is_del').default(0).notNull()
 }, (table) => [

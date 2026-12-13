@@ -11,7 +11,6 @@ import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
 import domainUtils from '../utils/domain-uitls';
 import { dbInit } from '../init/init';
-import tenantService from './tenant-service';
 
 const settingService = {
 
@@ -214,37 +213,10 @@ const settingService = {
 		const settingRow = await this.get(c);
 		const token = await userContext.getToken(c);
 
-		// 多租户品牌：按访问 Host 匹配租户，命中则换标题/品牌色/域名列表
-		let host = '';
-		try {
-			host = new URL(c.req.url).hostname;
-		} catch (e) {
-			host = c.req.header?.('host') || '';
-		}
-		const tenantRow = await tenantService.matchByHost(c, host).catch(() => null);
-
-		// 域名下拉：Host 命中租户只显示该租户域名（品牌隔离）；
-		// 未命中则 env 域名 + 所有启用租户域名，租户用户也能在主站登录/注册
-		let domainList;
-		if (tenantRow) {
-			domainList = ['@' + tenantRow.domain];
-		} else {
-			const tenantDomains = await tenantService.enabledDomains(c).catch(() => []);
-			const seen = new Set();
-			domainList = [...settingRow.domainList, ...tenantDomains.map(domain => '@' + domain)]
-				.filter(item => {
-					const key = item.toLowerCase();
-					if (seen.has(key)) return false;
-					seen.add(key);
-					return true;
-				});
-		}
-
 		return {
 			register: settingRow.register,
-			title: tenantRow?.brandTitle || settingRow.title,
-			brandColor: tenantRow?.brandColor || '',
-			tenantName: tenantRow?.name || '',
+			title: settingRow.title,
+			brandColor: '',
 			manyEmail: settingRow.manyEmail,
 			addEmail: settingRow.addEmail,
 			autoRefresh: settingRow.autoRefresh,
@@ -256,7 +228,7 @@ const settingService = {
 			siteKey: settingRow.siteKey,
 			background: settingRow.background,
 			loginOpacity: settingRow.loginOpacity,
-			domainList: settingRow.loginDomain === 1 && !token ? [] : domainList,
+			domainList: settingRow.loginDomain === 1 && !token ? [] : settingRow.domainList,
 			regKey: settingRow.regKey,
 			regVerifyOpen: settingRow.regVerifyOpen,
 			addVerifyOpen: settingRow.addVerifyOpen,

@@ -1,4 +1,4 @@
-// 品牌色应用：websiteConfig 返回 brandColor（租户品牌）时，
+// 品牌色应用：websiteConfig 返回 brandColor时，
 // 派生 Element Plus 主色阶并写入 CSS 变量；无品牌色时恢复默认靛蓝（方案 C 品牌渐变）。
 const DEFAULT_BRAND = '#4f46e5';
 

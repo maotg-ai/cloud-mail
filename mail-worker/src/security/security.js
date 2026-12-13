@@ -8,7 +8,6 @@ import permService from '../service/perm-service';
 import settingService from '../service/setting-service';
 import { t } from '../i18n/i18n'
 import app from '../hono/hono';
-import tenantScope from '../service/tenant-scope';
 
 const exclude = [
 	'/login',
@@ -61,12 +60,6 @@ const requirePerms = [
 	'/regKey/delete',
 	'/regKey/clearNotUse',
 	'/regKey/history',
-	'/tenant/list',
-	'/tenant/add',
-	'/tenant/update',
-	'/tenant/delete',
-	'/tenant/my',
-	'/user/setTenantAdmin'
 ];
 
 const premKey = {
@@ -95,8 +88,6 @@ const premKey = {
 	'reg-key:add': ['/regKey/add'],
 	'reg-key:query': ['/regKey/list','/regKey/history'],
 	'reg-key:delete': ['/regKey/delete','/regKey/clearNotUse'],
-	'user:resend': ['/user/setResend'],
-	'tenant:my': ['/tenant/my'],
 };
 
 app.use('*', async (c, next) => {
@@ -141,26 +132,6 @@ app.use('*', async (c, next) => {
 
 	if (!authInfo.tokens.includes(token)) {
 		throw new BizError(t('authExpired'), 401);
-	}
-
-	c.set('user', authInfo.user);
-
-	// 租户账号（非超级管理员）永远不能碰全局管理路径，哪怕角色误给了权限。
-	// /tenant/my 是租户管理员自己的受限设置入口，放行到 perm 校验。
-	const tenantBlockedPrefixes = [
-		'/setting/set', '/setting/query', '/setting/setBackground',
-		'/setting/deleteBackground', '/setting/setBlacklist',
-		'/role/add', '/role/set', '/role/delete', '/role/setDefault',
-		'/user/setTenantAdmin'
-	];
-	const isTenantManagePath = path.startsWith('/tenant/') && !path.startsWith('/tenant/my');
-	if (isTenantManagePath || tenantBlockedPrefixes.some(item => path.startsWith(item))) {
-		if (authInfo.user.email !== c.env.admin) {
-			const actor = await tenantScope.actor(c);
-			if (actor.tenantId > 0) {
-				throw new BizError(t('unauthorized'), 403);
-			}
-		}
 	}
 
 	const permIndex = requirePerms.findIndex(item => {

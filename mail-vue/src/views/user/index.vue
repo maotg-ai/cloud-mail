@@ -72,7 +72,7 @@
                            :filtered-value="filteredValue" :filters="filters" v-if="accountNumShow"
                            :label="$t('tabMailboxes')"
                            prop="accountCount"/>
-          <el-table-column v-if="createTimeShow" :label="$t('tabRegisteredAt')" min-width="160" prop="createTime">
+          <el-table-column v-if="createTimeShow" :label="$t('tabRegisteredAt')" min-width="132" prop="createTime">
             <template #default="props">
               {{ tzDayjs(props.row.createTime).format('YYYY-MM-DD HH:mm') }}
             </template>
@@ -84,20 +84,14 @@
               <el-tag disable-transitions v-else-if="props.row.status === 1" type="danger">{{ $t('banned') }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column v-if="typeShow" :label="$t('tabRole')" min-width="140" prop="type">
+          <el-table-column v-if="typeShow" :label="$t('tabRole')" min-width="104" prop="type">
             <template #default="props">
               <div class="type">
                 {{ toRoleName(props.row.type) }}
               </div>
             </template>
           </el-table-column>
-          <el-table-column :label="$t('tabTenant')" min-width="110" show-overflow-tooltip>
-            <template #default="props">
-              <el-tag v-if="props.row.tenantId" disable-transitions>{{ props.row.tenantName || ('#' + props.row.tenantId) }}</el-tag>
-              <span v-else>-</span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="$t('resendUserConfig')" min-width="150" show-overflow-tooltip>
+          <el-table-column :label="$t('resendUserConfig')" min-width="128" show-overflow-tooltip>
             <template #default="props">
               <el-tag v-if="props.row.resendConfigured" type="success" disable-transitions>{{ $t('resendConfigured') }} {{ props.row.resendMask }}</el-tag>
               <span v-else style="color: var(--regular-text-color)">{{ $t('resendNotConfigured') }}</span>
@@ -118,8 +112,7 @@
                       </el-dropdown-item>
                       <el-dropdown-item v-else @click="restore(props.row)">{{ $t('restore') }}</el-dropdown-item>
                     </template>
-                    <el-dropdown-item v-if="userStore.user.type === 0 || userStore.user.isTenantAdmin" @click="openSetResend(props.row)" >{{ $t('resendUserConfig') }}</el-dropdown-item>
-                    <el-dropdown-item v-if="userStore.user.type === 0 && props.row.tenantId" @click="toggleTenantAdmin(props.row)">{{ props.row.isTenantAdmin ? $t('unsetTenantAdmin') : $t('setTenantAdmin') }}</el-dropdown-item>
+                    <el-dropdown-item v-if="userStore.user.type === 0" @click="openSetResend(props.row)" >{{ $t('resendUserConfig') }}</el-dropdown-item>
                     <el-dropdown-item @click="openAccountList(props.row.userId)" >{{ $t('account') }}</el-dropdown-item>
                     <el-dropdown-item @click="openDetails(props.row)" >{{ $t('details') }}</el-dropdown-item>
                   </el-dropdown-menu>
@@ -416,8 +409,7 @@ import {
   userRestore,
   userDeleteAccount,
   userAllAccount,
-  userSetResend,
-  userSetTenantAdmin
+  userSetResend
 } from '@/request/user.js'
 import {roleSelectUse} from "@/request/role.js";
 import {Icon} from "@iconify/vue";
@@ -750,7 +742,7 @@ function resetAddForm() {
 }
 
 function openAdd() {
-  // 打开弹窗时刷新域名列表，会话中新建的租户域名不用强刷即可选
+  // 打开弹窗时刷新域名列表，域名列表保持最新
   refreshWebsiteConfig()
   showAdd.value = true
 }
@@ -1077,14 +1069,6 @@ function clearUserResend() {
     applyResendResult(data)
     ElMessage({message: t('resendClearSuccess'), type: 'success', plain: true})
   }).finally(() => settingLoading.value = false)
-}
-
-function toggleTenantAdmin(user) {
-  const next = !user.isTenantAdmin
-  userSetTenantAdmin({userId: user.userId, isTenantAdmin: next}).then(() => {
-    user.isTenantAdmin = next ? 1 : 0
-    ElMessage({message: t(next ? 'tenantAdminSetSuccess' : 'tenantAdminUnsetSuccess'), type: 'success', plain: true})
-  })
 }
 
 function refresh() {

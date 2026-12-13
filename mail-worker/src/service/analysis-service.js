@@ -6,30 +6,26 @@ import { emailConst } from '../const/entity-const';
 import kvConst from '../const/kv-const';
 import dayjs from 'dayjs';
 import { toUtc } from '../utils/date-uitil';
-import tenantScope from './tenant-scope';
-import { sql } from 'drizzle-orm';
 const analysisService = {
 
 	async echarts(c, params) {
-		const actor = await tenantScope.actor(c);
-		const tenantId = actor.scoped ? actor.tenantId : 0;
 		if (!this.analysisCacheEnabled(c)) {
-			return await this.queryEcharts(c, params, tenantId);
+			return await this.queryEcharts(c, params);
 		}
 
-		const cacheKey = this.echartsCacheKey(params, tenantId);
+		const cacheKey = this.echartsCacheKey(params);
 		const cache = await c.env.kv.get(cacheKey, { type: 'json' });
 
 		if (cache) {
 			return cache;
 		}
 
-		return await this.refreshEchartsCacheByKey(c, cacheKey, tenantId);
+		return await this.refreshEchartsCacheByKey(c, cacheKey);
 	},
 
-	async refreshEchartsCacheByKey(c, cacheKey, tenantId = 0) {
+	async refreshEchartsCacheByKey(c, cacheKey) {
 		const params = this.echartsParamsByCacheKey(cacheKey);
-		const data = await this.queryEcharts(c, params, tenantId);
+		const data = await this.queryEcharts(c, params);
 		await c.env.kv.put(cacheKey, JSON.stringify(data));
 		return data;
 	},
@@ -44,7 +40,7 @@ const analysisService = {
 		await Promise.all(keys.map(key => this.refreshEchartsCacheByKey(c, key.name)));
 	},
 
-	async queryEcharts(c, params, tenantId = 0) {
+	async queryEcharts(c, params) {
 
 		const { timeZone } = params;
 
@@ -68,29 +64,22 @@ const analysisService = {
 			sendDayCountRaw,
 			daySendTotalRaw
 		] = await Promise.all([
-			analysisDao.numberCount(c, tenantId),
+			analysisDao.numberCount(c),
 
 			orm(c)
 				.select({ name: email.name, total: count() })
 				.from(email)
-				.where(and(eq(email.type, emailConst.type.RECEIVE), isNotNull(email.name),ne(email.name,'noreply'), ne(email.name,''),
-					...(tenantId ? [sql`${email.userId} IN (SELECT user_id FROM user WHERE tenant_id = ${tenantId})`] : [])))
+				.where(and(eq(email.type, emailConst.type.RECEIVE), isNotNull(email.name),ne(email.name,'noreply'), ne(email.name,'')))
 				.groupBy(email.name)
 				.orderBy(desc(count()))
 				.limit(6),
 
 
-			analysisDao.userDayCount(c, diffHours, tenantId),
-			analysisDao.receiveDayCount(c, diffHours, tenantId),
-			analysisDao.sendDayCount(c, diffHours, tenantId),
+			analysisDao.userDayCount(c, diffHours),
+			analysisDao.receiveDayCount(c, diffHours),
+			analysisDao.sendDayCount(c, diffHours),
 
-			tenantId
-				? orm(c).select({ total: count() }).from(email)
-					.where(and(eq(email.type, emailConst.type.SEND),
-						sql`${email.userId} IN (SELECT user_id FROM user WHERE tenant_id = ${tenantId})`,
-						sql`DATE(${email.createTime}) = DATE('now')`)).get()
-					.then(r => r?.total || 0)
-				: c.env.kv.get(kvConst.SEND_DAY_COUNT + dayjs().format('YYYY-MM-DD')),
+			c.env.kv.get(kvConst.SEND_DAY_COUNT + dayjs().format('YYYY-MM-DD')),
 		]);
 
 
@@ -128,8 +117,8 @@ const analysisService = {
 
 	},
 
-	echartsCacheKey(params = {}, tenantId = 0) {
-		return kvConst.ANALYSIS_ECHARTS + (tenantId ? `t${tenantId}:` : '') + encodeURIComponent(params.timeZone || 'UTC');
+	echartsCacheKey(params = {}) {
+		return kvConst.ANALYSIS_ECHARTS + encodeURIComponent(params.timeZone || 'UTC');
 	},
 
 	echartsParamsByCacheKey(cacheKey) {

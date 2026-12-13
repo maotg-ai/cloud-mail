@@ -6,7 +6,6 @@ import user from '../entity/user';
 import role from '../entity/role';
 import { permConst } from '../const/entity-const';
 import { t } from '../i18n/i18n'
-import { TENANT_ADMIN_PERMS } from './tenant-scope';
 
 const permService = {
 	async tree(c) {
@@ -25,22 +24,13 @@ const permService = {
 	},
 
 	async userPermKeys(c, userId) {
-		const userRow = await orm(c).select({ tenantId: user.tenantId, isTenantAdmin: user.isTenantAdmin })
-			.from(user).where(eq(user.userId, userId)).get();
 		const userPerms = await orm(c).select({permKey: perm.permKey}).from(user)
 			.leftJoin(role, eq(role.roleId,user.type))
 			.rightJoin(rolePerm, eq(rolePerm.roleId,role.roleId))
 			.leftJoin(perm, eq(rolePerm.permId,perm.permId))
 			.where(and(eq(user.userId,userId),eq(perm.type,permConst.type.BUTTON)))
 			.all();
-		const keys = userPerms.map(perm => perm.permKey);
-		// 租户管理员：并入管理权限集（数据范围由 tenant-scope 在各接口强制收窄）
-		if (userRow?.isTenantAdmin && userRow?.tenantId) {
-			for (const key of TENANT_ADMIN_PERMS) {
-				if (!keys.includes(key)) keys.push(key);
-			}
-		}
-		return keys;
+		return userPerms.map(perm => perm.permKey);
 	}
 }
 

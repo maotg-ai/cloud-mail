@@ -40,9 +40,6 @@
           {{$t('resendConfigured')}} {{resendStatus.mask}}
         </el-tag>
         <el-tag v-else type="info" disable-transitions>{{$t('resendNotConfigured')}}</el-tag>
-        <el-tag v-if="resendStatus.tenantConfigured" type="warning" disable-transitions>
-          {{$t('resendTenantShared')}} {{resendStatus.tenantMask}}
-        </el-tag>
       </div>
       <div class="resend-row">
         <el-input v-model="resendInput" type="password" show-password autocomplete="off"
@@ -177,7 +174,7 @@ function changeLang(lang) {
   window.location.reload()
 }
 
-const resendStatus = reactive({configured: false, mask: '', tenantConfigured: false, tenantMask: ''})
+const resendStatus = reactive({configured: false, mask: ''})
 const resendInput = ref('')
 const resendLoading = ref(false)
 
