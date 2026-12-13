@@ -298,3 +298,9 @@ button, input, select, textarea {
 /* Maily 卡片化内容区：浅灰底 + 白卡浮起 */
 .el-table { border-radius: 14px; overflow: hidden; box-shadow: 0 6px 24px rgba(30,27,75,.07); }
 .el-card { border-radius: 16px !important; box-shadow: 0 6px 24px rgba(30,27,75,.07) !important; border: 1px solid rgba(99,102,241,.10) !important; }
+
+/* 醒目文字添加按钮（管理页入口） */
+.add-text-btn{display:inline-flex;align-items:center;gap:5px;border:none;border-radius:10px;background:var(--brand-gradient);color:#fff;font-size:14px;font-weight:700;padding:9px 18px;cursor:pointer;box-shadow:0 5px 14px color-mix(in srgb,var(--brand-color) 35%,transparent);transition:filter .12s,transform .12s;white-space:nowrap}
+.add-text-btn:hover{filter:brightness(1.07)}
+.add-text-btn:active{transform:scale(.98)}
+@media (max-width:767px){.add-text-btn{min-height:42px;padding:9px 16px}}

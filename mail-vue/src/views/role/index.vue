@@ -1,7 +1,7 @@
 <template>
   <div class="perm-box">
     <div class="header-actions">
-      <Icon class="icon" icon="ion:add-outline" width="23" height="23" @click="openAddRole"/>
+      <button class="add-text-btn" type="button" @click="openAddRole"><Icon icon="ion:add" width="18" height="18"/><span>{{ $t('addRoleTitle') }}</span></button>
       <Icon class="icon" icon="ion:reload" width="18" height="18" @click="refresh"/>
     </div>
     <el-scrollbar class="perm-scrollbar">

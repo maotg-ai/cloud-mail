@@ -1,7 +1,7 @@
 <template>
   <div class="user-box">
     <div class="header-actions">
-      <Icon class="icon" icon="ion:add-outline" width="23" height="23" @click="openAdd"/>
+      <button class="add-text-btn" type="button" @click="openAdd"><Icon icon="ion:add" width="18" height="18"/><span>{{ $t('addUser') }}</span></button>
       <div class="search">
         <el-input
             v-model="params.email"

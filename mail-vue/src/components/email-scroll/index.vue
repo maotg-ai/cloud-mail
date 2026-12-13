@@ -10,14 +10,18 @@
       </el-checkbox>
       <div class="header-left" :style="'padding-left:' + actionLeft">
 
-        <Icon class="icon reload" icon="ion:reload" width="18" height="18" @click="refresh"/>
+        <button class="tool-btn" type="button" @click="refresh" :title="$t('refresh')">
+          <Icon icon="ion:reload" width="16" height="16"/><span>{{ $t('refresh') }}</span>
+        </button>
         <slot name="first"></slot>
-        <Icon v-perm="'email:delete'" class="icon delete" icon="uiw:delete" width="16" height="16"
-              v-if="getSelectedMailsIds().length > 0"
-              @click="handleDelete"/>
-        <Icon v-perm="'email:delete'" class="icon delete" icon="fluent:mail-read-20-regular" width="21" height="21"
-              v-if="getSelectedMailsIds().length > 0 && showUnread"
-              @click="handleRead"/>
+        <button v-perm="'email:delete'" class="tool-btn tool-btn-danger" type="button"
+              v-if="getSelectedMailsIds().length > 0" @click="handleDelete">
+          <Icon icon="uiw:delete" width="15" height="15"/><span>{{ $t('delete') }}</span>
+        </button>
+        <button v-perm="'email:delete'" class="tool-btn" type="button"
+              v-if="getSelectedMailsIds().length > 0 && showUnread" @click="handleRead">
+          <Icon icon="fluent:mail-read-20-regular" width="18" height="18"/><span>{{ $t('markAsRead') }}</span>
+        </button>
       </div>
 
       <div class="header-right">
@@ -38,7 +42,7 @@
                         :key="keyCount"
         >
           <template #default="{ data: item, index }" >
-            <div :class="['email-row', props.type, { 'right-checked': item.rightChecked }]"
+            <div :class="['email-row', props.type, { 'right-checked': item.rightChecked, 'is-unread': showUnread && item.unread === EmailUnreadEnum.UNREAD }]"
                  :data-checked="item.checked"
                  @click="jumpDetails(item)"
                  v-if="!item.expand"
@@ -60,7 +64,10 @@
                 <div class="email-sender" :style=" (showStatus ? 'gap: 10px;' : '') + ((item.unread === EmailUnreadEnum.UNREAD && showUnread)  ? 'font-weight: bold' : '')">
                   <div class="email-status" v-if="showStatus">
                     <el-tooltip v-if="item.statusIcon" effect="dark" :content="item.statusIcon.content">
-                      <Icon :icon="item.statusIcon.icon" :style="`color: ${item.statusIcon.color}`" width="20" height="20"/>
+                      <span class="status-chip" :style="`color: ${item.statusIcon.color}; border-color: ${item.statusIcon.color}`">
+                        <Icon :icon="item.statusIcon.icon" width="15" height="15"/>
+                        <span>{{ item.statusIcon.content }}</span>
+                      </span>
                     </el-tooltip>
                     <div class="del-status" v-if="item.isDel && item.status !== 6">
                       <el-tooltip effect="dark" :content="item.isDelContent">
@@ -1465,4 +1472,21 @@ ul {
 
 .sender-avatar{flex:none;width:34px;height:34px;margin:0 10px 0 2px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;box-shadow:0 3px 8px rgba(30,27,75,.22)}
 @media (max-width:767px){.sender-avatar{width:30px;height:30px;font-size:13px;margin-right:8px}}
+
+/* 工具栏文字按钮 */
+.tool-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--el-border-color);background:var(--card-bg);color:var(--el-text-color-regular);font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;transition:color .15s,border-color .15s;min-height:34px}
+.tool-btn:hover{color:var(--brand-color);border-color:var(--brand-color)}
+.tool-btn-danger:hover{color:#f56c6c;border-color:#f56c6c}
+@media (max-width:767px){.tool-btn{min-height:38px;padding:6px 14px}}
+
+/* 已发送状态标签 */
+.status-chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;line-height:1;padding:4px 8px;border:1px solid;border-radius:999px;white-space:nowrap;background:var(--card-bg)}
+
+/* 列表信息层级 */
+:deep(.email-row .email-sender){font-size:15px;font-weight:600}
+:deep(.email-row .email-subject){font-size:14px;font-weight:500;color:var(--el-text-color-primary)}
+:deep(.email-row .email-content){font-size:13px;color:var(--secondary-text-color)}
+:deep(.email-row .email-time),:deep(.email-row .phone-time){font-size:12px;color:var(--secondary-text-color)}
+:deep(.email-row.is-unread){background:color-mix(in srgb,var(--brand-color) 5%,var(--card-bg))}
+:deep(.email-row.is-unread .email-sender),:deep(.email-row.is-unread .email-subject){font-weight:700}
 </style>

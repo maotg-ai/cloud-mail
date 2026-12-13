@@ -1,15 +1,32 @@
 <template>
   <div class="account-box">
     <div class="head-opt">
-      <Icon v-perm="'account:add'" class="icon add" icon="ion:add-outline" width="23" height="23" @click="add"/>
-      <Icon class="icon refresh" icon="ion:reload" width="18" height="18" @click="refresh"/>
+      <div class="head-title">
+        <span>{{ $t('myMailboxes') }}</span>
+        <span class="head-count" v-if="accounts.length">{{ accounts.length }}{{ noLoading ? '' : '+' }}</span>
+      </div>
+      <button class="refresh-btn" type="button" @click="refresh" :title="$t('refresh')">
+        <Icon icon="ion:reload" width="15" height="15"/>
+        <span>{{ $t('refresh') }}</span>
+      </button>
+    </div>
+    <div class="add-mailbox-bar" v-perm="'account:add'">
+      <button class="add-mailbox-btn" type="button" @click="add">
+        <Icon icon="ion:add" width="20" height="20"/>
+        <span>{{ $t('addAccount') }}</span>
+      </button>
     </div>
     <el-scrollbar class="scrollbar" ref="scrollbarRef">
       <div v-infinite-scroll="getAccountList" :infinite-scroll-distance="600" :infinite-scroll-immediate="false">
         <el-card class="item" :class="itemBg(item.accountId)" v-for="(item, index) in accounts" :key="item.accountId"
                  @click="changeAccount(item)">
-          <div class="account">
-            {{ item.email }}
+          <div class="account-head">
+            <div class="account-avatar" :style="{background: avatarBg(item.email)}">{{ avatarText(item.email) }}</div>
+            <div class="account-meta">
+              <div class="account">{{ item.email }}</div>
+              <div class="account-name" v-if="item.name && item.name !== item.email.split('@')[0]">{{ item.name }}</div>
+            </div>
+            <span class="current-badge" v-if="accountStore.currentAccountId === item.accountId">{{ $t('currentAccount') }}</span>
           </div>
           <div class="opt">
             <div class="send-email" @click.stop>
@@ -70,7 +87,14 @@
           <div>{{ $t('noMoreData') }}</div>
         </div>
         <div class="empty" v-if="noLoading && accounts.length === 0">
-          <el-empty :image-size="160" :description="$t('noMessagesFound')"><template #image><EmptyArt /></template></el-empty>
+          <el-empty :image-size="160" :description="$t('noMailbox')">
+            <template #image><EmptyArt /></template>
+            <p class="empty-hint">{{ $t('addMailboxHint') }}</p>
+            <button class="add-mailbox-btn empty-add-btn" type="button" v-perm="'account:add'" @click="add">
+              <Icon icon="ion:add" width="20" height="20"/>
+              <span>{{ $t('addAccount') }}</span>
+            </button>
+          </el-empty>
         </div>
       </div>
 
@@ -319,6 +343,17 @@ function showNullSetting(item) {
   return !hasPerm('email:send') && !(item.accountId !== userStore.user.account.accountId && hasPerm('account:delete'))
 }
 
+function avatarText(email) {
+  return (email || '?').trim().charAt(0).toUpperCase()
+}
+
+function avatarBg(email) {
+  const src = email || ''
+  let h = 0
+  for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) % 360
+  return `linear-gradient(135deg, hsl(${h} 72% 52%), hsl(${(h + 48) % 360} 78% 44%))`
+}
+
 function itemBg(accountId) {
   return accountStore.currentAccountId === accountId ? 'item-choose' : ''
 }
@@ -552,39 +587,98 @@ path[fill="#ffdda1"] {
   background-color: var(--el-bg-color);
   height: 100%;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 
   .head-opt {
     display: flex;
     align-items: center;
-    height: 38px;
+    justify-content: space-between;
+    min-height: 46px;
     box-shadow: var(--header-actions-border);
-    padding-left: 10px;
-    padding-right: 10px;
+    padding: 6px 12px;
+    flex: none;
 
-    .icon {
+    .head-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--el-text-color-primary);
+    }
+
+    .head-count {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: var(--brand-color);
+      background: color-mix(in srgb, var(--brand-color) 12%, transparent);
+    }
+
+    .refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--el-border-color);
+      background: var(--card-bg);
+      color: var(--el-text-color-regular);
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 999px;
       cursor: pointer;
+      transition: color .15s, border-color .15s;
+      &:hover { color: var(--brand-color); border-color: var(--brand-color); }
     }
+  }
 
-    .refresh {
-      margin-left: 10px;
-    }
+  .add-mailbox-bar {
+    flex: none;
+    padding: 12px 12px 4px;
+  }
 
-    .add {
-      margin-left: 2px;
-    }
+  .add-mailbox-btn {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    border-radius: 12px;
+    background: var(--brand-gradient);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    cursor: pointer;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-color) 38%, transparent);
+    transition: transform .12s, box-shadow .12s, filter .12s;
+    &:hover { filter: brightness(1.07); box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-color) 45%, transparent); }
+    &:active { transform: scale(.985); }
+    @media (max-width: 767px) { min-height: 50px; font-size: 17px; }
+  }
 
-    .head-opt:not(.add) .refresh {
-      margin-left: 5px;
-    }
+  .empty-hint {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: var(--secondary-text-color);
+  }
+
+  .empty-add-btn {
+    width: auto;
+    min-width: 200px;
+    padding: 0 28px;
+    margin: 0 auto;
   }
 
   .scrollbar {
     width: 100%;
-    height: calc(100% - 38px);
+    flex: 1;
+    min-height: 0;
     overflow: auto;
-    @media (max-width: 767px) {
-      height: calc(100% - 98px);
-    }
 
     .empty {
       display: flex;
@@ -608,21 +702,66 @@ path[fill="#ffdda1"] {
   }
 
   .item {
-    background-color: var(--el-bg-color);
-    border-radius: 8px;
-    padding: 10px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--light-border-color, var(--el-border-color-lighter));
+    border-radius: 14px;
+    padding: 12px;
     margin-bottom: 11px;
-    margin-left: 10px;
-    margin-right: 10px;
+    margin-left: 12px;
+    margin-right: 12px;
     cursor: pointer;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+    &:hover { border-color: color-mix(in srgb, var(--brand-color) 45%, transparent); }
+
+    .account-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .account-avatar {
+      flex: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      box-shadow: 0 3px 8px rgba(30,27,75,.22);
+    }
+
+    .account-meta { flex: 1; min-width: 0; }
 
     .account {
-      font-weight: 400;
+      font-weight: 600;
       font-size: 15px;
-      margin-bottom: 20px;
+      color: var(--el-text-color-primary);
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
+    }
+
+    .account-name {
+      font-size: 12px;
+      color: var(--secondary-text-color);
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .current-badge {
+      flex: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--brand-gradient);
+      padding: 3px 9px;
+      border-radius: 999px;
     }
 
     .opt {
@@ -653,7 +792,10 @@ path[fill="#ffdda1"] {
   }
 
   .item-choose {
-    background: var(--choose-account-background);
+    background: color-mix(in srgb, var(--brand-color) 8%, var(--card-bg));
+    border-color: var(--brand-color);
+    box-shadow: inset 3px 0 0 var(--brand-color), 0 6px 16px color-mix(in srgb, var(--brand-color) 18%, transparent);
+    .account { font-weight: 700; }
   }
 }
 
