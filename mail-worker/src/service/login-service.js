@@ -19,6 +19,7 @@ import dayjs from 'dayjs';
 import { toUtc } from '../utils/date-uitil';
 import { t } from '../i18n/i18n.js';
 import verifyRecordService from './verify-record-service';
+import tenantService from './tenant-service';
 
 const loginService = {
 
@@ -61,7 +62,10 @@ const loginService = {
 			throw new BizError(t('pwdMinLength'));
 		}
 
-		if (!c.env.domain.includes(emailUtils.getDomain(email))) {
+		const emailDomain = emailUtils.getDomain(email).toLowerCase();
+		const tenantRow = await tenantService.checkRegister(c, emailDomain);
+
+		if (!tenantRow && !c.env.domain.includes(emailDomain)) {
 			throw new BizError(t('notEmailDomain'));
 		}
 
@@ -147,7 +151,7 @@ const loginService = {
 		let userId
 
 		try {
-			userId = await userService.insert(c, { email, regKeyId, password: hash, salt, type: type || defType });
+			userId = await userService.insert(c, { email, regKeyId, password: hash, salt, type: type || defType, tenantId: tenantRow?.tenantId || 0 });
 			await accountService.insert(c, { userId: userId, email, name: emailUtils.getName(email) });
 		} catch (error) {
 			if (consumedCode) {
@@ -254,6 +258,8 @@ const loginService = {
 		if (!await cryptoUtils.verifyPassword(password, userRow.salt, userRow.password) && !noVerifyPwd) {
 			throw new BizError(t('IncorrectPwd'));
 		}
+
+		await tenantService.checkLogin(c, userRow);
 
 		const uuid = uuidv4();
 		const jwt = await JwtUtils.generateToken(c,{ userId: userRow.userId, token: uuid, gen: constant.AUTH_GEN });

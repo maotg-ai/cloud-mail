@@ -12,6 +12,7 @@ import turnstileService from './turnstile-service';
 import roleService from './role-service';
 import { t } from '../i18n/i18n';
 import verifyRecordService from './verify-record-service';
+import tenantService from './tenant-service';
 
 const accountService = {
 
@@ -35,7 +36,8 @@ const accountService = {
 			throw new BizError(t('notEmail'));
 		}
 
-		if (!c.env.domain.includes(emailUtils.getDomain(email))) {
+		const emailDomain = emailUtils.getDomain(email).toLowerCase();
+		if (!c.env.domain.includes(emailDomain) && !await tenantService.selectByDomain(c, emailDomain)) {
 			throw new BizError(t('notExistDomain'));
 		}
 
@@ -67,6 +69,11 @@ const accountService = {
 
 		const userRow = await userService.selectById(c, userId);
 		const roleRow = await roleService.selectById(c, userRow.type);
+
+		// 租户用户：只能加租户域名、受账号上限与租户状态约束（超级管理员不属租户，不受影响）
+		if (userRow.email !== c.env.admin) {
+			await tenantService.checkAddAccount(c, userRow, emailDomain);
+		}
 
 		if (userRow.email !== c.env.admin) {
 

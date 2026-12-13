@@ -172,6 +172,7 @@ import {useI18n} from "vue-i18n";
 import {oauthBindUser, oauthLinuxDoLogin, oauthGithubLogin, oauthGoogleLogin} from "@/request/ouath.js";
 import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
 import loading from "@/components/loading/index.vue";
+import {applyBrandColor} from "@/utils/brand.js";
 
 const {t} = useI18n();
 const accountStore = useAccountStore();
@@ -515,6 +516,7 @@ async function saveToken(token) {
 function refreshWebsiteConfig() {
   websiteConfig().then(setting => {
     settingStore.settings = setting
+    applyBrandColor(setting.brandColor)
     settingStore.domainList = setting.domainList
     if (!suffix.value && setting.domainList.length > 0) {
       suffix.value = setting.domainList[0]
@@ -662,41 +664,49 @@ function submitRegister() {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding-right: 6vw;
+  @media (max-width: 1024px) {
+    padding-right: 24px;
+  }
   @media (max-width: 767px) {
     width: 100%;
+    padding-right: 0;
   }
 }
 
 .container {
   background: v-bind(loginOpacity);
-  padding-left: 40px;
-  padding-right: 40px;
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  padding: 44px 40px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  width: 450px;
-  height: 100%;
-  border-left: 1px solid var(--login-border);
-  box-shadow: var(--el-box-shadow-light);
+  width: 430px;
+  height: fit-content;
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 22px;
+  box-shadow: 0 32px 80px rgba(2, 6, 23, 0.42);
   @media (max-width: 1024px) {
-    padding: 20px 18px;
+    padding: 34px 26px;
     width: 384px;
     margin-left: 18px;
   }
   @media (max-width: 767px) {
-    border: 1px solid var(--login-border);
-    padding: 20px 18px;
-    border-radius: 6px;
-    height: fit-content;
+    padding: 30px 20px;
+    border-radius: 18px;
     width: 100%;
     margin-right: 18px;
     margin-left: 18px;
   }
 
   .btn {
-    height: 36px;
+    height: 42px;
     width: 100%;
-    border-radius: 6px;
+    border-radius: 12px;
+    font-size: 15px;
   }
 
   .form-desc {
@@ -706,8 +716,14 @@ function submitRegister() {
   }
 
   .form-title {
-    font-weight: bold;
-    font-size: 22px !important;
+    font-weight: 800;
+    font-size: 28px !important;
+    letter-spacing: 0.5px;
+    background: linear-gradient(120deg, var(--brand-color), color-mix(in srgb, var(--brand-color) 55%, #7c3aed));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
   }
 
   .switch {
@@ -721,17 +737,17 @@ function submitRegister() {
   }
 
   :deep(.el-input__wrapper) {
-    border-radius: 6px;
+    border-radius: 12px;
     background: var(--el-bg-color);
   }
 
   .email-input :deep(.el-input__wrapper) {
-    border-radius: 6px 0 0 6px;
+    border-radius: 12px 0 0 12px;
     background: var(--el-bg-color);
   }
 
   .el-input {
-    height: 38px;
+    height: 42px;
     width: 100%;
     margin-bottom: 18px;
 
@@ -848,7 +864,10 @@ function submitRegister() {
 
 #login-box {
   position: relative;
-  background: linear-gradient(to bottom, #2980b9, #6dd5fa, #fff);
+  background:
+    radial-gradient(1100px 620px at 12% 8%, color-mix(in srgb, var(--brand-color) 46%, transparent), transparent 62%),
+    radial-gradient(900px 560px at 88% 92%, rgba(124, 58, 237, 0.34), transparent 60%),
+    linear-gradient(150deg, #0b1026 0%, #16204a 48%, color-mix(in srgb, var(--brand-color) 58%, #0b1026) 100%);
   font: 100% Arial, sans-serif;
   height: 100%;
   margin: 0;
@@ -900,7 +919,8 @@ function submitRegister() {
 }
 
 .cloud {
-  background: linear-gradient(to bottom, #fff 5%, #f1f1f1 100%);
+  opacity: 0.16;
+  background: linear-gradient(to bottom, #fff 5%, #dbeafe 100%);
   border-radius: 100px;
   box-shadow: 0 8px 5px rgba(0, 0, 0, 0.1);
   height: 120px;

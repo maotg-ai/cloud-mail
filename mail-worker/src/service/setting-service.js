@@ -11,6 +11,7 @@ import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
 import domainUtils from '../utils/domain-uitls';
 import { dbInit } from '../init/init';
+import tenantService from './tenant-service';
 
 const settingService = {
 
@@ -213,9 +214,20 @@ const settingService = {
 		const settingRow = await this.get(c);
 		const token = await userContext.getToken(c);
 
+		// 多租户品牌：按访问 Host 匹配租户，命中则换标题/品牌色/域名列表
+		let host = '';
+		try {
+			host = new URL(c.req.url).hostname;
+		} catch (e) {
+			host = c.req.header?.('host') || '';
+		}
+		const tenantRow = await tenantService.matchByHost(c, host).catch(() => null);
+
 		return {
 			register: settingRow.register,
-			title: settingRow.title,
+			title: tenantRow?.brandTitle || settingRow.title,
+			brandColor: tenantRow?.brandColor || '',
+			tenantName: tenantRow?.name || '',
 			manyEmail: settingRow.manyEmail,
 			addEmail: settingRow.addEmail,
 			autoRefresh: settingRow.autoRefresh,
@@ -227,7 +239,7 @@ const settingService = {
 			siteKey: settingRow.siteKey,
 			background: settingRow.background,
 			loginOpacity: settingRow.loginOpacity,
-			domainList: settingRow.loginDomain === 1 && !token ? [] : settingRow.domainList,
+			domainList: settingRow.loginDomain === 1 && !token ? [] : (tenantRow ? ['@' + tenantRow.domain] : settingRow.domainList),
 			regKey: settingRow.regKey,
 			regVerifyOpen: settingRow.regVerifyOpen,
 			addVerifyOpen: settingRow.addVerifyOpen,

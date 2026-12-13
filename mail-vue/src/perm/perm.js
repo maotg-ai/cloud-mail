@@ -109,6 +109,16 @@ const routers = {
             menu: true
         }
     }],
+    'tenant:query': [{
+        path: '/tenants',
+        name: 'tenant',
+        component: () => import('@/views/tenant/index.vue'),
+        meta: {
+            title: 'tenantManage',
+            name: 'tenant',
+            menu: true
+        }
+    }],
     'analysis:query': [{
         path: '/dashboard',
         name: 'analysis',

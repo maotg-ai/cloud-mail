@@ -16,7 +16,48 @@ const dbInit = {
 		await this.v3_4DB(c);
 		await this.v3_5DB(c);
 		await this.v3_6DB(c);
+		await this.v3_7DB(c);
 		await userService.initAdmin(c);
+	},
+
+	// 多租户：tenant 表 + user.tenant_id，全部幂等
+	async v3_7DB(c) {
+		try {
+			await c.env.db.prepare(`
+				CREATE TABLE IF NOT EXISTS tenant (
+					tenant_id INTEGER PRIMARY KEY AUTOINCREMENT,
+					name TEXT NOT NULL DEFAULT '',
+					domain TEXT NOT NULL DEFAULT '',
+					brand_title TEXT NOT NULL DEFAULT '',
+					brand_color TEXT NOT NULL DEFAULT '',
+					max_users INTEGER NOT NULL DEFAULT 0,
+					max_accounts INTEGER NOT NULL DEFAULT 0,
+					expire_time DATETIME,
+					status INTEGER NOT NULL DEFAULT 1,
+					create_time DATETIME DEFAULT CURRENT_TIMESTAMP
+				)
+			`).run();
+		} catch (e) {
+			console.warn(`sql skip:${e.message}`);
+		}
+
+		try {
+			await c.env.db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_tenant_domain_nocase ON tenant(domain COLLATE NOCASE)`).run();
+		} catch (e) {
+			console.warn(`sql skip:${e.message}`);
+		}
+
+		try {
+			await c.env.db.prepare(`ALTER TABLE user ADD COLUMN tenant_id INTEGER NOT NULL DEFAULT 0`).run();
+		} catch (e) {
+			console.warn(`sql skip:${e.message}`);
+		}
+
+		try {
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_user_tenant_id ON user(tenant_id)`).run();
+		} catch (e) {
+			console.warn(`sql skip:${e.message}`);
+		}
 	},
 
 	async v3_6DB(c) {

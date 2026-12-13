@@ -106,6 +106,7 @@ button, input, select, textarea {
 }
 
 :root {
+    --brand-color: #1890ff;
     --el-color-primary: #1890ff;
     --el-color-primary-dark-2: #1064c0;
     --el-color-primary-light-3: #4dabff;
@@ -114,12 +115,12 @@ button, input, select, textarea {
     --el-color-primary-light-9: #e6f7ff;
 
     --extra-light-fill: #FAFCFF;
-    --settings-page-background: #fafbfc;
+    --settings-page-background: #f4f6fb;
     --light-ill: #F5F7FA;
     --light-border: #E4E7ED;
     --header-actions-border: inset 0 -1px 0 0 var(--el-border-color-lighter);
-    --aside-backgound: #191A23;
-    --aside-menu-active-background: #27282D;
+    --aside-backgound: linear-gradient(168deg, #141830 0%, #1a2145 52%, #202a58 100%);
+    --aside-menu-active-background: rgba(255, 255, 255, 0.14);
     --loadding-background: rgba(255, 255, 255, 0.8);
     --dark-border: #CDD0D6;
     --base-fill: #F0F2F5;
@@ -147,7 +148,7 @@ button, input, select, textarea {
     --settings-page-background: var(--extra-light-fill);
     --light-ill: #262727;
     --light-border: #414243;
-    --aside-backgound: #141414;
+    --aside-backgound: linear-gradient(168deg, #101014 0%, #15151d 55%, #191926 100%);
     --aside-menu-active-background: rgba(255, 255, 255, 0.08);
     --header-actions-border: inset 0 -1px 0 0 var(--el-border-color-lighter);
     --loadding-background: rgba(0, 0, 0, 0.3);
@@ -173,4 +174,51 @@ button, input, select, textarea {
 
 .el-input {
     --el-input-text-color: var(--el-text-color-primary) !important;
+}
+
+/* ===== 现代风格刷新（多租户交付版） ===== */
+.el-button {
+    border-radius: 10px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+.el-button--primary {
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--brand-color) 32%, transparent);
+}
+.el-button--primary:hover {
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--brand-color) 42%, transparent);
+    transform: translateY(-1px);
+}
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+    border-radius: 10px !important;
+    transition: box-shadow 0.2s ease;
+}
+.el-dialog {
+    border-radius: 16px !important;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22) !important;
+    overflow: hidden;
+}
+.el-tag {
+    border-radius: 999px;
+}
+.el-table {
+    --el-table-header-bg-color: var(--extra-light-fill);
+    border-radius: 12px;
+}
+.el-table th.el-table__cell {
+    font-weight: 600;
+}
+.el-card {
+    border-radius: 14px;
+}
+.el-pagination .btn-prev,
+.el-pagination .btn-next,
+.el-pagination .el-pager li {
+    border-radius: 8px;
+}
+.el-message {
+    border-radius: 12px !important;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
 }

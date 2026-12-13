@@ -1,0 +1,233 @@
+import BizError from '../error/biz-error';
+import orm from '../entity/orm';
+import tenant from '../entity/tenant';
+import user from '../entity/user';
+import account from '../entity/account';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { isDel } from '../const/entity-const';
+import { toUtc } from '../utils/date-uitil';
+
+// 多租户（客户交付版）：一个租户 = 一个客户域名 + 品牌 + 配额。
+// 本 service 只依赖 entity/orm，避免与 login/account/setting service 循环引用。
+
+const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function normalizeDomain(domain) {
+	return String(domain || '').trim().toLowerCase().replace(/^@/, '');
+}
+
+function normalizeParams(params = {}) {
+	const name = String(params.name || '').trim();
+	const domain = normalizeDomain(params.domain);
+	const brandTitle = String(params.brandTitle || '').trim();
+	const brandColor = String(params.brandColor || '').trim();
+	const maxUsers = Math.max(0, parseInt(params.maxUsers) || 0);
+	const maxAccounts = Math.max(0, parseInt(params.maxAccounts) || 0);
+	const expireTime = params.expireTime ? String(params.expireTime).trim() : null;
+	const status = Number(params.status) === 0 ? 0 : 1;
+
+	if (!name) {
+		throw new BizError('租户名称不能为空');
+	}
+	if (!DOMAIN_RE.test(domain)) {
+		throw new BizError('租户域名格式不正确');
+	}
+	if (brandColor && !COLOR_RE.test(brandColor)) {
+		throw new BizError('品牌色格式不正确，应为 #RRGGBB');
+	}
+	if (expireTime && !toUtc(expireTime).isValid()) {
+		throw new BizError('到期时间格式不正确');
+	}
+
+	return { name, domain, brandTitle, brandColor, maxUsers, maxAccounts, expireTime, status };
+}
+
+const tenantService = {
+
+	async list(c) {
+		const rows = await orm(c).select().from(tenant).orderBy(asc(tenant.tenantId)).all();
+		if (!rows.length) {
+			return rows;
+		}
+		const [userCounts, accountCounts] = await Promise.all([
+			orm(c).select({ tenantId: user.tenantId, num: count() }).from(user)
+				.where(eq(user.isDel, isDel.NORMAL)).groupBy(user.tenantId).all(),
+			orm(c).select({ tenantId: user.tenantId, num: count() }).from(account)
+				.innerJoin(user, eq(account.userId, user.userId))
+				.where(and(eq(account.isDel, isDel.NORMAL), eq(user.isDel, isDel.NORMAL)))
+				.groupBy(user.tenantId).all()
+		]);
+		const userMap = Object.fromEntries(userCounts.map(r => [r.tenantId, r.num]));
+		const accountMap = Object.fromEntries(accountCounts.map(r => [r.tenantId, r.num]));
+		for (const row of rows) {
+			row.userCount = userMap[row.tenantId] || 0;
+			row.accountCount = accountMap[row.tenantId] || 0;
+			row.expired = this.isExpired(row);
+		}
+		return rows;
+	},
+
+	async add(c, params) {
+		const data = normalizeParams(params);
+		const exist = await this.selectByDomain(c, data.domain);
+		if (exist) {
+			throw new BizError('该域名已被其他租户使用');
+		}
+		const row = await orm(c).insert(tenant).values(data).returning().get();
+		return row;
+	},
+
+	async update(c, params) {
+		const tenantId = Number(params.tenantId);
+		if (!tenantId) {
+			throw new BizError('租户不存在');
+		}
+		const exist = await this.selectById(c, tenantId);
+		if (!exist) {
+			throw new BizError('租户不存在');
+		}
+		const data = normalizeParams(params);
+		const domainOwner = await this.selectByDomain(c, data.domain);
+		if (domainOwner && domainOwner.tenantId !== tenantId) {
+			throw new BizError('该域名已被其他租户使用');
+		}
+		await orm(c).update(tenant).set(data).where(eq(tenant.tenantId, tenantId)).run();
+		return this.selectById(c, tenantId);
+	},
+
+	async delete(c, params) {
+		const tenantId = Number(params.tenantId);
+		const exist = await this.selectById(c, tenantId);
+		if (!exist) {
+			throw new BizError('租户不存在');
+		}
+		const userCount = await this.countUsers(c, tenantId);
+		if (userCount > 0) {
+			throw new BizError(`该租户下还有 ${userCount} 个用户，请先删除或迁移用户后再删除租户`);
+		}
+		// 已删除用户残留的 tenant_id 一并清掉，避免悬空引用
+		await orm(c).update(user).set({ tenantId: 0 }).where(eq(user.tenantId, tenantId)).run();
+		await orm(c).delete(tenant).where(eq(tenant.tenantId, tenantId)).run();
+	},
+
+	selectById(c, tenantId) {
+		if (!tenantId) {
+			return null;
+		}
+		return orm(c).select().from(tenant).where(eq(tenant.tenantId, tenantId)).get();
+	},
+
+	selectByDomain(c, domain) {
+		const normalized = normalizeDomain(domain);
+		if (!normalized) {
+			return null;
+		}
+		return orm(c).select().from(tenant)
+			.where(sql`${tenant.domain} COLLATE NOCASE = ${normalized}`).get();
+	},
+
+	// 按访问 Host 匹配租户：host == domain 或以 .domain 结尾，取最长域名匹配
+	async matchByHost(c, host) {
+		const hostname = String(host || '').trim().toLowerCase().split(':')[0];
+		if (!hostname) {
+			return null;
+		}
+		const rows = await orm(c).select().from(tenant).all();
+		let matched = null;
+		for (const row of rows) {
+			const domain = normalizeDomain(row.domain);
+			if (hostname === domain || hostname.endsWith('.' + domain)) {
+				if (!matched || domain.length > normalizeDomain(matched.domain).length) {
+					matched = row;
+				}
+			}
+		}
+		return matched;
+	},
+
+	isExpired(row) {
+		return !!(row?.expireTime && !toUtc(row.expireTime).isAfter(toUtc()));
+	},
+
+	// 租户可用性校验：停用/过期直接抛中文错误
+	assertUsable(row) {
+		if (!row) {
+			return;
+		}
+		if (row.status !== 1) {
+			throw new BizError('该域名所属租户已停用，请联系管理员');
+		}
+		if (this.isExpired(row)) {
+			throw new BizError('该域名所属租户已过期，请联系管理员续费');
+		}
+	},
+
+	async countUsers(c, tenantId) {
+		const { num } = await orm(c).select({ num: count() }).from(user)
+			.where(and(eq(user.tenantId, tenantId), eq(user.isDel, isDel.NORMAL))).get();
+		return num;
+	},
+
+	async countAccounts(c, tenantId) {
+		const { num } = await orm(c).select({ num: count() }).from(account)
+			.innerJoin(user, eq(account.userId, user.userId))
+			.where(and(
+				eq(user.tenantId, tenantId),
+				eq(account.isDel, isDel.NORMAL),
+				eq(user.isDel, isDel.NORMAL)
+			)).get();
+		return num;
+	},
+
+	// 注册校验：返回匹配到的租户（无匹配返回 null，走原有逻辑）
+	async checkRegister(c, domain) {
+		const row = await this.selectByDomain(c, domain);
+		if (!row) {
+			return null;
+		}
+		this.assertUsable(row);
+		if (row.maxUsers > 0) {
+			const userCount = await this.countUsers(c, row.tenantId);
+			if (userCount >= row.maxUsers) {
+				throw new BizError('该租户用户数量已达上限，请联系管理员');
+			}
+		}
+		return row;
+	},
+
+	// 添加邮箱账号校验：用户属租户时，域名/配额/状态都要过
+	async checkAddAccount(c, userRow, emailDomain) {
+		if (!userRow?.tenantId) {
+			return null;
+		}
+		const row = await this.selectById(c, userRow.tenantId);
+		if (!row) {
+			return null;
+		}
+		this.assertUsable(row);
+		if (normalizeDomain(emailDomain) !== normalizeDomain(row.domain)) {
+			throw new BizError(`租户用户只能添加 @${row.domain} 域名下的邮箱`);
+		}
+		if (row.maxAccounts > 0) {
+			const accountCount = await this.countAccounts(c, row.tenantId);
+			if (accountCount >= row.maxAccounts) {
+				throw new BizError('该租户邮箱数量已达上限，请联系管理员');
+			}
+		}
+		return row;
+	},
+
+	// 登录校验：非超级管理员且所属租户停用/过期则拒绝
+	async checkLogin(c, userRow) {
+		if (!userRow?.tenantId || userRow.email === c.env.admin) {
+			return;
+		}
+		const row = await this.selectById(c, userRow.tenantId);
+		if (row) {
+			this.assertUsable(row);
+		}
+	}
+};
+
+export default tenantService;

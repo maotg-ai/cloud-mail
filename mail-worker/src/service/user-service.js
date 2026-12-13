@@ -22,6 +22,8 @@ import oauthService from "./oauth-service";
 import settingService from './setting-service';
 import starService from './star-service';
 import userContext from '../security/user-context';
+import tenant from '../entity/tenant';
+import tenantService from './tenant-service';
 
 const userService = {
 
@@ -48,6 +50,7 @@ const userService = {
 		user.permKeys = permKeys;
 		user.role = roleRow;
 		user.type = userRow.type;
+		user.tenantId = userRow.tenantId || 0;
 
 		if (c.env.admin === userRow.email) {
 			user.role = constant.ADMIN_ROLE
@@ -171,6 +174,11 @@ const userService = {
 			conditions.push(eq(user.isDel, params.isDel));
 		}
 
+		const tenantId = Number(params.tenantId);
+		if (Number.isInteger(tenantId) && tenantId >= 0 && params.tenantId !== undefined && params.tenantId !== '') {
+			conditions.push(eq(user.tenantId, tenantId));
+		}
+
 
 		const query = orm(c).select({
 			...user,
@@ -178,8 +186,10 @@ const userService = {
 			trustLevel: oauth.trustLevel,
 			avatar: oauth.avatar,
 			name: oauth.name,
-			platform: oauth.platform
+			platform: oauth.platform,
+			tenantName: tenant.name
 		}).from(user).leftJoin(oauth, eq(oauth.userId, user.userId))
+			.leftJoin(tenant, eq(tenant.tenantId, user.tenantId))
 			.where(and(...conditions));
 
 
@@ -388,7 +398,8 @@ const userService = {
 
 		let { email, type, password } = params;
 
-		if (!c.env.domain.includes(emailUtils.getDomain(email))) {
+		const emailDomain = emailUtils.getDomain(email).toLowerCase();
+		if (!c.env.domain.includes(emailDomain) && !await tenantService.selectByDomain(c, emailDomain)) {
 			throw new BizError(t('notEmailDomain'));
 		}
 
@@ -420,7 +431,8 @@ const userService = {
 
 		const { salt, hash } = await saltHashUtils.hashPassword(password);
 
-		const userId = await userService.insert(c, { email, password: hash, salt, type });
+		const tenantRow = await tenantService.selectByDomain(c, emailUtils.getDomain(email));
+		const userId = await userService.insert(c, { email, password: hash, salt, type, tenantId: tenantRow?.tenantId || 0 });
 
 		await userService.updateUserInfo(c, userId, true);
 

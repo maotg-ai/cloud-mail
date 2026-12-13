@@ -91,6 +91,12 @@
               </div>
             </template>
           </el-table-column>
+          <el-table-column :label="$t('tabTenant')" min-width="110" show-overflow-tooltip>
+            <template #default="props">
+              <el-tag v-if="props.row.tenantId" disable-transitions>{{ props.row.tenantName || ('#' + props.row.tenantId) }}</el-tag>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column :label="$t('tabSetting')" :width="settingWidth">
             <template #default="props">
               <el-button size="small" type="primary" v-if="(props.row.type === 0 && userStore.user.type !== 0)" >{{ $t('action') }}</el-button>

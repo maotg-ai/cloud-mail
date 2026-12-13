@@ -35,7 +35,7 @@
           <Icon icon="fluent:settings-48-regular" width="20" height="20" />
           <span class="menu-name" style="margin-left: 16px">{{$t('settings')}}</span>
         </el-menu-item>
-        <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query']">
+        <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','tenant:query']">
           <div>{{$t('manage')}}</div>
         </div>
         <el-menu-item @click="router.push({name: 'analysis'})" index="analysis" v-perm="'analysis:query'"
@@ -62,6 +62,11 @@
                       :class="route.meta.name === 'reg-key' ? 'choose-item' : ''">
           <Icon icon="fluent:fingerprint-20-filled" width="22" height="22" />
           <span class="menu-name" style="margin-left: 15px">{{$t('inviteCode')}}</span>
+        </el-menu-item>
+        <el-menu-item @click="router.push({name: 'tenant'})" index="tenant" v-perm="'tenant:query'"
+                      :class="route.meta.name === 'tenant' ? 'choose-item' : ''">
+          <Icon icon="fluent:building-multiple-20-regular" width="20" height="20"/>
+          <span class="menu-name" style="margin-left: 16px">{{$t('tenantManage')}}</span>
         </el-menu-item>
         <el-menu-item @click="router.push({name: 'sys-setting'})" index="sys-setting" v-perm="'setting:query'"
                       :class="route.meta.name === 'sys-setting' ? 'choose-item' : ''">
@@ -159,8 +164,10 @@ function openCompose() {
   margin-left: 12px;
   margin-bottom: 15px;
   border: 0;
-  border-radius: 8px;
-  background: #1890ff;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--brand-color), color-mix(in srgb, var(--brand-color) 62%, #7c3aed));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-color) 38%, transparent);
+  transition: all 0.2s ease;
   color: #ffffff;
   font-family: inherit;
   font-size: 15px;
@@ -168,7 +175,8 @@ function openCompose() {
   cursor: pointer;
 
   &:hover {
-    background: #1064c0;
+    filter: brightness(1.08);
+    transform: translateY(-1px);
   }
 
   @media (max-width: 767px) {
@@ -184,15 +192,17 @@ function openCompose() {
 
 .el-menu-item {
   margin: 3px 12px !important;
-  border-radius: 6px;
+  border-radius: 10px;
+  transition: background 0.2s ease;
   height: 36px;
   padding: 10px !important;
 }
 
 .choose-item {
-  font-weight: 400;
+  font-weight: 600;
   background: var(--aside-menu-active-background) !important;
   backdrop-filter: blur(4px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
 }
 
 @media (hover: hover) {
