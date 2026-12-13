@@ -79,7 +79,7 @@
                 </div>
                 <div class="forward">
                   <el-button class="opt-button" size="small" type="primary" @click="openEmailPrefix">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -95,7 +95,7 @@
                 <div class="email-title">
                   <span>{{ setting.title }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="editTitleShow = true">
-                    <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    <Icon icon="lsicon:edit-outline" width="16" height="16"/><span>{{ $t('edit') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -109,7 +109,12 @@
               <div class="setting-item personalized">
                 <div><span>{{ $t('loginBackground') }}</span></div>
                 <div>
+                  <div v-if="!setting.background" class="background background-empty">
+                    <Icon icon="ph:image" width="22" height="22"/>
+                    <span>{{ $t('noBackground') }}</span>
+                  </div>
                   <el-image
+                      v-else
                       class="background"
                       :src="cvtR2Url(setting.background)"
                       :preview-src-list="[cvtR2Url(setting.background)]"
@@ -124,10 +129,11 @@
                   </el-image>
                   <div class="background-btn">
                     <el-button class="opt-button" size="small" type="primary" @click="openSetBackground">
-                      <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                      <Icon icon="lsicon:edit-outline" width="16" height="16"/><span>{{ $t('edit') }}</span>
                     </el-button>
-                    <el-button class="opt-button" size="small" type="primary" @click="delBackground">
+                    <el-button v-if="setting.background" class="opt-button danger-btn" size="small" @click="delBackground">
                       <Icon icon="material-symbols:delete-outline-rounded" width="16" height="16"/>
+                      <span>{{ $t('delete') }}</span>
                     </el-button>
                   </div>
                 </div>
@@ -180,16 +186,16 @@
               <div class="setting-item">
                 <div><span>{{ setting.hasCfEmail ? $t('cloudflareEmailSending') : $t('resendToken') }}</span></div>
                 <div v-if="setting.hasCfEmail">
-                  <span>{{ $t('enabled') }}</span>
+                  <span class="status-pill is-on">{{ $t('enabled') }}</span>
                 </div>
                 <div v-else>
                   <el-button class="opt-button" style="margin-top: 0" @click="openResendList" size="small"
                              type="primary">
-                    <Icon icon="ic:round-list" width="18" height="18"/>
+                    <Icon icon="ic:round-list" width="18" height="18"/><span>{{ $t('list') }}</span>
                   </el-button>
                   <el-button class="opt-button" style="margin-top: 0" @click="openResendForm" size="small"
                              type="primary">
-                    <Icon icon="material-symbols:add-rounded" width="16" height="16"/>
+                    <Icon icon="material-symbols:add-rounded" width="16" height="16"/><span>{{ $t('add') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -198,7 +204,7 @@
                 <div>
                   <el-button class="opt-button" style="margin-top: 0" @click="openBlackListForm" size="small"
                              type="primary">
-                    <Icon icon="fluent:settings-48-regular" width="16" height="16"/>
+                    <Icon icon="fluent:settings-48-regular" width="16" height="16"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -210,10 +216,10 @@
                   </el-tooltip>
                 </div>
                 <div class="forward">
-                  <span>{{ setting.autoCleanDays > 0 ? $t('autoCleanRetain', { days: setting.autoCleanDays }) : $t('disabled') }}</span>
+                  <span class="status-pill" :class="setting.autoCleanDays > 0 ? 'is-on' : 'is-off'">{{ setting.autoCleanDays > 0 ? $t('autoCleanRetain', { days: setting.autoCleanDays }) : $t('disabled') }}</span>
                   <el-button class="opt-button" style="margin-top: 0" @click="openAutoClean" size="small"
                              type="primary">
-                    <Icon icon="fluent:settings-48-regular" width="16" height="16"/>
+                    <Icon icon="fluent:settings-48-regular" width="16" height="16"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -226,36 +232,36 @@
               <div class="setting-item">
                 <div><span>{{ $t('tgBot') }}</span></div>
                 <div class="forward">
-                  <span>{{ setting.tgBotStatus === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span class="status-pill" :class="setting.tgBotStatus === 0 ? 'is-on' : 'is-off'">{{ setting.tgBotStatus === 0 ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openTgSetting">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
               <div class="setting-item">
                 <div><span>{{ $t('otherEmail') }}</span></div>
                 <div class="forward">
-                  <span>{{ setting.forwardStatus === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span class="status-pill" :class="setting.forwardStatus === 0 ? 'is-on' : 'is-off'">{{ setting.forwardStatus === 0 ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openThirdEmailSetting">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
               <div class="setting-item">
                 <div><span>{{ $t('webhook') }}</span></div>
                 <div class="forward">
-                  <span>{{ setting.webhookStatus === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span class="status-pill" :class="setting.webhookStatus === 0 ? 'is-on' : 'is-off'">{{ setting.webhookStatus === 0 ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openWebhookSetting">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
               <div class="setting-item">
                 <div><span>{{ $t('forwardingRules') }}</span></div>
                 <div class="forward">
-                  <span>{{ setting.ruleType === 0 ? $t('forwardAll') : $t('rules') }}</span>
+                  <span class="status-pill is-mode">{{ setting.ruleType === 0 ? $t('forwardAll') : $t('rules') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openForwardRules">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -272,7 +278,7 @@
                 </div>
                 <div class="r2domain">
                   <el-button class="opt-button" size="small" type="primary" @click="addS3Show = true">
-                    <Icon icon="fluent:settings-48-regular" width="16" height="16"/>
+                    <Icon icon="fluent:settings-48-regular" width="16" height="16"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -281,6 +287,7 @@
                   <span>{{ $t('storageType') }}</span>
                 </div>
                 <div class="r2domain">
+                  <span class="readonly-note">{{ $t('storageTypeNote') }}</span>
                   <div class="storage-type">
                     <el-tag>{{ setting.storageType }}</el-tag>
                   </div>
@@ -297,7 +304,7 @@
                 <div><span>{{ $t('signUpVerification') }}</span></div>
                 <div>
                   <el-button class="opt-button" size="small" type="primary" @click="openRegVerifyCount">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                   <el-select
                       @change="change"
@@ -317,7 +324,7 @@
                 <div>
                   <el-button class="opt-button" size="small" type="primary"
                              :aria-label="$t('rulesVerify')" @click="openLoginVerifyCount">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                   <el-select
                       :model-value="setting.loginVerify"
@@ -335,7 +342,7 @@
                 <div><span>{{ $t('addEmailVerification') }}</span></div>
                 <div>
                   <el-button class="opt-button" size="small" type="primary" @click="openAddVerifyCount">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                   <el-select
                       @change="change"
@@ -355,7 +362,7 @@
                 <div class="bot-verify">
                   <span>{{ maskSiteKey(setting.siteKey) }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
-                    <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    <Icon icon="lsicon:edit-outline" width="16" height="16"/><span>{{ $t('edit') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -364,7 +371,7 @@
                 <div class="bot-verify">
                   <span> {{ setting.secretKey }} </span>
                   <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
-                    <Icon icon="lsicon:edit-outline" width="16" height="16"/>
+                    <Icon icon="lsicon:edit-outline" width="16" height="16"/><span>{{ $t('edit') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -377,9 +384,9 @@
               <div class="setting-item">
                 <div><span>{{ $t('noticePopup') }}</span></div>
                 <div class="forward">
-                  <span>{{ setting.notice === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span class="status-pill" :class="setting.notice === 0 ? 'is-on' : 'is-off'">{{ setting.notice === 0 ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openNoticePopupSetting">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -387,7 +394,7 @@
                 <div><span>{{ $t('popUp') }}</span></div>
                 <div class="forward">
                   <el-button class="opt-button" size="small" type="primary" @click="openNoticePopup">
-                    <Icon icon="mynaui:click-solid" width="18" height="18"/>
+                    <Icon icon="mynaui:click-solid" width="18" height="18"/><span>{{ $t('preview') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -408,7 +415,7 @@
                 <div><span>{{ $t('codeRecognitionRules') }}</span></div>
                 <div class="forward">
                   <el-button class="opt-button" size="small" type="primary" @click="openAiCodeFilter">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -426,9 +433,9 @@
                   <span>{{ p.label }}</span>
                 </div>
                 <div class="forward">
-                  <span>{{ setting[p.key + 'Switch'] === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span class="status-pill" :class="setting[p.key + 'Switch'] === 0 ? 'is-on' : 'is-off'">{{ setting[p.key + 'Switch'] === 0 ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openOauthSetting(p)">
-                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/>
+                    <Icon icon="fluent:settings-48-regular" width="18" height="18"/><span>{{ $t('configure') }}</span>
                   </el-button>
                 </div>
               </div>
@@ -1740,6 +1747,10 @@ function editSetting(settingForm, refreshStatus = true) {
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
+  max-width: 908px;
+  margin: 0 auto;
+  box-sizing: border-box;
   padding: 28px 24px 40px;
   gap: 22px;
   @media (max-width: 1023px) {
@@ -1778,6 +1789,9 @@ function editSetting(settingForm, refreshStatus = true) {
   overflow: hidden;
   max-width: 860px;
   width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  flex-shrink: 0;
 
   &:hover {
     box-shadow: 0 10px 32px rgba(49, 46, 129, 0.09), 0 2px 6px rgba(49, 46, 129, 0.05);
@@ -2130,6 +2144,87 @@ function editSetting(settingForm, refreshStatus = true) {
   width: fit-content !important;
   min-width: 38px;
   border-radius: 10px !important;
+  font-size: 13px;
+
+  :deep(> span) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+}
+
+.danger-btn {
+  background: #fef2f2 !important;
+  border: 1px solid #fecaca !important;
+  color: #dc2626 !important;
+  box-shadow: none !important;
+
+  &:hover {
+    background: #fee2e2 !important;
+    border-color: #fca5a5 !important;
+    color: #b91c1c !important;
+  }
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  &.is-on {
+    color: var(--brand-color);
+    background: color-mix(in srgb, var(--brand-color) 10%, transparent);
+  }
+
+  &.is-off {
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color-light);
+  }
+
+  &.is-mode {
+    color: var(--el-text-color-regular);
+    background: var(--el-fill-color);
+  }
+}
+
+.background-empty {
+  width: 200px;
+  height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  background: var(--el-fill-color-lighter);
+
+  @media (max-width: 500px) {
+    width: 160px;
+    height: 90px;
+  }
+}
+
+.readonly-note {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
 }
 
 .email-prefix {
