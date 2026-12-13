@@ -71,7 +71,7 @@ onBeforeUnmount(() => {
     left: 0;
     z-index: 101;
     height: 100%;
-    background: var(--el-bg-color);
+    background: var(--aside-backgound);
   }
 }
 
@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
 
 .main-container {
   min-height: 100%;
-  background: var(--el-bg-color);
+  background: var(--app-bg);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -101,8 +101,9 @@ onBeforeUnmount(() => {
 }
 
 .el-header {
-  background: var(--el-bg-color);
-  border-bottom: solid 1px var(--el-border-color);
+  background: color-mix(in srgb, var(--card-bg) 86%, transparent);
+  backdrop-filter: blur(10px) saturate(1.3);
+  border-bottom: solid 1px var(--light-border-color);
   padding: 0 0 0 0;
   @media (max-width: 767px) {
     height: 50px;

@@ -1005,6 +1005,8 @@ function renderHighlight(value) {
     align-items: center;
     height: 100%;
     width: 100%;
+    background: var(--card-bg);
+    :deep(.el-empty__image svg) { opacity: 0.55; }
   }
 
   .noLoading {
@@ -1051,7 +1053,8 @@ function renderHighlight(value) {
   display: flex;
   padding: 8px 0;
   justify-content: space-between;
-  box-shadow: var(--header-actions-border);
+  background: var(--card-bg);
+  box-shadow: inset 0 -1px 0 0 var(--light-border-color);
   cursor: pointer;
   align-items: center;
   position: relative;
@@ -1300,6 +1303,7 @@ function renderHighlight(value) {
 
   &:hover {
     background-color: var(--email-hover-background);
+    box-shadow: inset 3px 0 0 var(--brand-color), inset 0 -1px 0 0 var(--light-border-color);
     z-index: 0;
   }
 
@@ -1313,6 +1317,7 @@ function renderHighlight(value) {
   &.right-checked[data-checked="true"],
   &.right-checked[data-checked="true"]:hover {
     background-color: var(--email-hover-background);
+    box-shadow: inset 3px 0 0 var(--brand-color), inset 0 -1px 0 0 var(--light-border-color);
   }
 }
 
@@ -1354,8 +1359,9 @@ function renderHighlight(value) {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 15px;
-  padding: 3px 15px;
-  box-shadow: var(--header-actions-border);
+  padding: 6px 15px;
+  background: var(--card-bg);
+  box-shadow: inset 0 -1px 0 0 var(--light-border-color);
 
   .header-left {
     display: flex;
@@ -1426,9 +1432,10 @@ function renderHighlight(value) {
 }
 
 .unread {
-  height: 6px;
-  width: 6px;
-  background: var(--el-color-primary);
+  height: 7px;
+  width: 7px;
+  background: var(--brand-gradient);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-color) 18%, transparent);
   margin-bottom: 2px;
   margin-right: 5px;
   border-radius: 50%;

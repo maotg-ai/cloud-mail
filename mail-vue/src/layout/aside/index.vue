@@ -170,8 +170,10 @@ function openCompose() {
   margin-bottom: 15px;
   border: 0;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--brand-color), color-mix(in srgb, var(--brand-color) 62%, #7c3aed));
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-color) 38%, transparent);
+  background: linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.10));
+  border: 1px solid rgba(255,255,255,0.35);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 20px rgba(15, 10, 60, 0.35);
   transition: all 0.2s ease;
   color: #ffffff;
   font-family: inherit;
@@ -190,14 +192,19 @@ function openCompose() {
 }
 
 .manage-title {
-  margin-top: 12px;
-  padding-left: 20px;
-  color: #fff;
+  margin-top: 16px;
+  margin-bottom: 4px;
+  padding-left: 22px;
+  color: rgba(219, 226, 255, 0.62);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
 }
 
 .el-menu-item {
   margin: 3px 12px !important;
   border-radius: 10px;
+  color: #dbe2ff;
   transition: background 0.2s ease;
   height: 36px;
   padding: 10px !important;
@@ -205,9 +212,10 @@ function openCompose() {
 
 .choose-item {
   font-weight: 600;
+  color: #fff !important;
   background: var(--aside-menu-active-background) !important;
   backdrop-filter: blur(4px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  box-shadow: inset 3px 0 0 #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 @media (hover: hover) {

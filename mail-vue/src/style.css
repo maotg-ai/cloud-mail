@@ -106,21 +106,27 @@ button, input, select, textarea {
 }
 
 :root {
-    --brand-color: #1890ff;
-    --el-color-primary: #1890ff;
-    --el-color-primary-dark-2: #1064c0;
-    --el-color-primary-light-3: #4dabff;
-    --el-color-primary-light-5: #69c0ff;
-    --el-color-primary-light-7: #91d5ff;
-    --el-color-primary-light-9: #e6f7ff;
+    --brand-color: #4f46e5;
+    --brand-gradient: linear-gradient(135deg, var(--brand-color), color-mix(in srgb, var(--brand-color) 55%, #7c3aed));
+    --el-color-primary: #4f46e5;
+    --el-color-primary-dark-2: #3f37b8;
+    --el-color-primary-light-3: #8580ec;
+    --el-color-primary-light-5: #a5a1f2;
+    --el-color-primary-light-7: #c7c5f7;
+    --el-color-primary-light-8: #d9d7fa;
+    --el-color-primary-light-9: #eef0fe;
+    --app-bg: #f4f5fb;
+    --card-bg: #ffffff;
+    --card-shadow: 0 2px 10px rgba(79, 70, 229, 0.07);
+    --card-shadow-hover: 0 6px 20px rgba(79, 70, 229, 0.13);
 
     --extra-light-fill: #FAFCFF;
-    --settings-page-background: #f4f6fb;
+    --settings-page-background: #f4f5fb;
     --light-ill: #F5F7FA;
     --light-border: #E4E7ED;
     --header-actions-border: inset 0 -1px 0 0 var(--el-border-color-lighter);
-    --aside-backgound: linear-gradient(168deg, #141830 0%, #1a2145 52%, #202a58 100%);
-    --aside-menu-active-background: rgba(255, 255, 255, 0.14);
+    --aside-backgound: linear-gradient(180deg, #1e2a78 0%, #3730a3 55%, #4f46e5 100%);
+    --aside-menu-active-background: rgba(255, 255, 255, 0.18);
     --loadding-background: rgba(255, 255, 255, 0.8);
     --dark-border: #CDD0D6;
     --base-fill: #F0F2F5;
@@ -131,11 +137,11 @@ button, input, select, textarea {
     --el-text-color-regular: var(--el-text-color-primary);
     --email-scroll-content-color: rgba(25, 41, 59, 0.4);
     --search-hit-background: #ffe58f;
-    --email-hover-background: #F2F6FC;
-    --email-right-click-background: #FDF6EC;
+    --email-hover-background: #eef0fe;
+    --email-right-click-background: #e0e2fb;
     --login-border: none;
     --form-desc-color: #71717a;
-    --login-switch-color: #006be6;
+    --login-switch-color: #4f46e5;
     --scrollbar-track-color: #A8ABB2;
     --base-border-color: #DCDFE6;
     --secondary-text-color: #909399;
@@ -144,11 +150,15 @@ button, input, select, textarea {
 }
 
 .dark {
+    --app-bg: #13151d;
+    --card-bg: #1c1f29;
+    --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --card-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.45);
     --extra-light-fill: #191919;
     --settings-page-background: var(--extra-light-fill);
     --light-ill: #262727;
     --light-border: #414243;
-    --aside-backgound: linear-gradient(168deg, #101014 0%, #15151d 55%, #191926 100%);
+    --aside-backgound: linear-gradient(180deg, #141a45 0%, #1e1b4b 55%, #2a2570 100%);
     --aside-menu-active-background: rgba(255, 255, 255, 0.08);
     --header-actions-border: inset 0 -1px 0 0 var(--el-border-color-lighter);
     --loadding-background: rgba(0, 0, 0, 0.3);
@@ -160,7 +170,7 @@ button, input, select, textarea {
     --choose-account-background: #39393A;
     --email-scroll-content-color: rgba(255, 255, 255, 0.3);
     --search-hit-background: #8a6a12;
-    --email-hover-background: #1D1E1F;
+    --email-hover-background: #23263a;
     --email-right-click-background: var(--email-hover-background);
     --login-border: none;
     --form-desc-color: #8D9095;
@@ -176,7 +186,7 @@ button, input, select, textarea {
     --el-input-text-color: var(--el-text-color-primary) !important;
 }
 
-/* ===== 现代风格刷新（多租户交付版） ===== */
+/* ===== 方案 C 品牌渐变 ===== */
 .el-button {
     border-radius: 10px;
     font-weight: 500;
@@ -221,4 +231,66 @@ button, input, select, textarea {
 .el-message {
     border-radius: 12px !important;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* ===== 方案 C：品牌渐变细节 ===== */
+::selection { background: color-mix(in srgb, var(--brand-color) 28%, transparent); }
+.el-button--primary {
+    background: var(--brand-gradient) !important;
+    border-color: transparent !important;
+}
+.el-button--primary:hover, .el-button--primary:focus {
+    background: var(--brand-gradient) !important;
+    filter: brightness(1.07);
+}
+.el-button--primary.is-disabled, .el-button--primary.is-disabled:hover {
+    filter: grayscale(0.4) opacity(0.65);
+    transform: none;
+}
+.el-input__wrapper.is-focus, .el-select__wrapper.is-focused, .el-textarea__inner:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-color) 18%, transparent) !important;
+}
+.el-dialog__header { padding: 18px 22px 6px; margin-right: 0; }
+.el-dialog__title { font-weight: 700; font-size: 16px; }
+.el-dialog__body { padding: 14px 22px; }
+.el-dialog__footer { padding: 10px 22px 18px; }
+.el-table {
+    --el-table-row-hover-bg-color: var(--email-hover-background);
+    --el-table-border-color: var(--light-border-color);
+    box-shadow: var(--card-shadow);
+}
+.el-table th.el-table__cell {
+    background: color-mix(in srgb, var(--brand-color) 6%, var(--card-bg)) !important;
+    color: var(--el-text-color-primary);
+}
+.el-card { border: none; box-shadow: var(--card-shadow); }
+.el-dropdown-menu, .el-select-dropdown, .el-popper.is-light {
+    border-radius: 12px !important;
+    box-shadow: 0 14px 36px rgba(30, 42, 120, 0.16) !important;
+}
+.el-dropdown-menu__item:not(.is-disabled):hover,
+.el-select-dropdown__item.is-hovering {
+    background: var(--email-hover-background);
+    color: var(--brand-color);
+}
+.el-tabs__item.is-active { color: var(--brand-color); font-weight: 600; }
+.el-tabs__active-bar { background: var(--brand-gradient); }
+.el-switch.is-checked .el-switch__core {
+    background: var(--brand-gradient) !important;
+    border-color: transparent !important;
+}
+.el-checkbox__input.is-checked .el-checkbox__inner {
+    background: var(--brand-gradient);
+    border-color: transparent;
+}
+.el-empty__description p { color: var(--secondary-text-color); }
+.el-pagination .el-pager li.is-active {
+    background: var(--brand-gradient);
+    color: #fff;
+}
+.el-message--success { --el-message-bg-color: #ecfdf5; }
+.dark .el-message--success { --el-message-bg-color: #12291f; }
+@media (max-width: 767px) {
+    .el-dialog { width: calc(100vw - 28px) !important; border-radius: 14px !important; }
+    .el-dialog__body { padding: 12px 16px; }
 }

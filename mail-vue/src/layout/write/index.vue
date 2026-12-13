@@ -816,13 +816,13 @@ function close() {
   justify-content: center;
 
   .write-box {
-    background: var(--el-bg-color);
+    background: var(--card-bg);
     width: min(1367px, calc(100% - 80px));
-    box-shadow: var(--el-box-shadow-light);
-    border: 1px solid var(--el-border-color-light);
+    box-shadow: 0 28px 72px rgba(30, 42, 120, 0.28);
+    border: 1px solid var(--light-border-color);
     transition: var(--el-transition-duration);
-    padding: 15px;
-    border-radius: 8px;
+    padding: 18px;
+    border-radius: 18px;
     display: grid;
     grid-template-rows: auto 1fr;
     overflow: hidden;

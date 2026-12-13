@@ -704,10 +704,12 @@ function submitRegister() {
   }
 
   .btn {
-    height: 42px;
+    height: 44px;
     width: 100%;
     border-radius: 12px;
     font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1px;
   }
 
   .form-desc {
@@ -868,7 +870,7 @@ function submitRegister() {
   background:
     radial-gradient(1100px 620px at 12% 8%, color-mix(in srgb, var(--brand-color) 46%, transparent), transparent 62%),
     radial-gradient(900px 560px at 88% 92%, rgba(124, 58, 237, 0.34), transparent 60%),
-    linear-gradient(150deg, #0b1026 0%, #16204a 48%, color-mix(in srgb, var(--brand-color) 58%, #0b1026) 100%);
+    linear-gradient(150deg, #131a4d 0%, #1e2a78 45%, color-mix(in srgb, var(--brand-color) 72%, #2a1060) 100%);
   font: 100% Arial, sans-serif;
   height: 100%;
   margin: 0;

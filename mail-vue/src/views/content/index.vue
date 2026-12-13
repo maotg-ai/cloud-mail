@@ -335,7 +335,8 @@ const handleDelete = () => {
   display: flex;
   align-items: center;
   gap: 20px;
-  box-shadow: var(--header-actions-border);
+  background: var(--card-bg);
+  box-shadow: inset 0 -1px 0 0 var(--light-border-color);
   font-size: 18px;
   .star {
     display: flex;
@@ -356,12 +357,14 @@ const handleDelete = () => {
 
 .container {
   font-size: 14px;
-  padding-left: 20px;
-  padding-right: 20px;
-  padding-top: 10px;
+  margin: 14px;
+  padding: 20px 24px;
+  background: var(--card-bg);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
   @media (max-width: 1023px) {
-    padding-left: 15px;
-    padding-right: 15px;
+    margin: 10px;
+    padding: 16px 15px;
   }
 
   .email-title {
@@ -382,7 +385,8 @@ const handleDelete = () => {
       margin-bottom: 30px;
       border: 1px solid var(--light-border-color);
       padding: 14px;
-      border-radius: 6px;
+      border-radius: 12px;
+      background: var(--extra-light-fill);
       width: fit-content;
       .att-box {
         min-width: min(410px,calc(100vw - 60px));

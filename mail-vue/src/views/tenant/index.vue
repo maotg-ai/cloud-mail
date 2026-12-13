@@ -86,7 +86,7 @@
         <el-form-item :label="$t('tenantBrandColor')">
           <div class="color-row">
             <el-color-picker v-model="form.brandColor"/>
-            <el-input v-model="form.brandColor" placeholder="#1890ff" class="color-input"/>
+            <el-input v-model="form.brandColor" placeholder="#4f46e5" class="color-input"/>
           </div>
         </el-form-item>
         <el-form-item :label="$t('tenantMaxUsers')">

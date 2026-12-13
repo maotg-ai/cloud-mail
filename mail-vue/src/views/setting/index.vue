@@ -287,10 +287,11 @@ function submitPwd() {
 }
 
 .box {
-  padding: 40px 40px;
+  padding: 28px 32px;
+  max-width: 860px;
 
   @media (max-width: 767px) {
-    padding: 30px 30px;
+    padding: 18px 16px;
   }
 
   .update-pwd {
@@ -308,7 +309,11 @@ function submitPwd() {
     font-size: 14px;
     display: grid;
     gap: 20px;
-    margin-bottom: 40px;
+    margin-bottom: 22px;
+    background: var(--card-bg);
+    border-radius: 16px;
+    box-shadow: var(--card-shadow);
+    padding: 22px 24px;
 
     .item {
       position: relative;
@@ -334,7 +339,7 @@ function submitPwd() {
       }
 
       .edit-name {
-        color: #4dabff;
+        color: var(--brand-color);
         padding-left: 10px;
         white-space: nowrap;
         cursor: pointer;

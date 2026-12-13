@@ -395,14 +395,15 @@ onBeforeUnmount(() => {
     margin-top: 20px;
     height: 40px;
     width: 40px;
-    background: var(--el-bg-color);
-    color: var(--el-text-color-primary);
-    border: 1px solid var(--dark-border);
+    background: var(--brand-gradient);
+    color: #fff;
+    border: none;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-color) 35%, transparent);
     font-size: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 10px;
+    border-radius: 12px;
   }
 }
 
