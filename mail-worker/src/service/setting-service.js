@@ -94,6 +94,7 @@ const settingService = {
 		settingRow.s3AccessKey = settingRow.s3AccessKey ? `${settingRow.s3AccessKey.slice(0, 12)}******` : null;
 		settingRow.s3SecretKey = settingRow.s3SecretKey ? `${settingRow.s3SecretKey.slice(0, 12)}******` : null;
 		settingRow.tgBotToken = settingRow.tgBotToken ? `${settingRow.tgBotToken.slice(0, 20)}******` : null;
+		settingRow.smtpPassword = settingRow.smtpPassword ? '******' : '';
 		settingRow.hasR2 = !!c.env.r2
 		settingRow.hasCfEmail = !!c.env.email
 
@@ -142,6 +143,21 @@ const settingService = {
 		}
 
 		params.resendTokens = JSON.stringify(resendTokens);
+
+		// SMTP 密码：留空或回传掩码都表示不修改，避免整表保存把密码冲掉。
+		if (params.smtpPassword !== undefined && (!params.smtpPassword || String(params.smtpPassword).includes('******'))) {
+			delete params.smtpPassword;
+		}
+		if (params.smtpPort !== undefined) {
+			const port = Number(params.smtpPort);
+			params.smtpPort = Number.isInteger(port) && port > 0 && port < 65536 ? port : 587;
+		}
+		if (params.smtpTls !== undefined && !['', 'tls', 'starttls', 'none'].includes(params.smtpTls)) {
+			params.smtpTls = '';
+		}
+		if (params.smtpStatus !== undefined) {
+			params.smtpStatus = Number(params.smtpStatus) === 0 ? 0 : 1;
+		}
 
 		if (params.autoRefresh !== undefined) {
 			params.autoRefresh = Number(params.autoRefresh) === 1 ? 1 : 2;

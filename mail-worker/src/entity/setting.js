@@ -69,6 +69,13 @@ export const setting = sqliteTable('setting', {
 	webhookUrl: text('webhook_url').default('').notNull(),
 	webhookStatus: integer('webhook_status').default(1).notNull(),
 	webhookRetry: integer('webhook_retry').default(0).notNull(),
-	webhookSecret: text('webhook_secret').default('').notNull()
+	webhookSecret: text('webhook_secret').default('').notNull(),
+	smtpStatus: integer('smtp_status').default(1).notNull(),
+	smtpHost: text('smtp_host').default('').notNull(),
+	smtpPort: integer('smtp_port').default(587).notNull(),
+	smtpTls: text('smtp_tls').default('').notNull(),
+	smtpUsername: text('smtp_username').default('').notNull(),
+	smtpPassword: text('smtp_password').default('').notNull(),
+	smtpDomains: text('smtp_domains').default('').notNull()
 });
 export default setting

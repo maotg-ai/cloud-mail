@@ -18,7 +18,27 @@ const dbInit = {
 		await this.v3_6DB(c);
 		await this.v3_7DB(c);
 		await this.v3_8DB(c);
+		await this.v3_9DB(c);
 		await userService.initAdmin(c);
+	},
+
+	// SMTP 中继发信配置，全部幂等
+	async v3_9DB(c) {
+		for (const sql of [
+			`ALTER TABLE setting ADD COLUMN smtp_status INTEGER NOT NULL DEFAULT 1`,
+			`ALTER TABLE setting ADD COLUMN smtp_host TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN smtp_port INTEGER NOT NULL DEFAULT 587`,
+			`ALTER TABLE setting ADD COLUMN smtp_tls TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN smtp_username TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN smtp_password TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE setting ADD COLUMN smtp_domains TEXT NOT NULL DEFAULT ''`
+		]) {
+			try {
+				await c.env.db.prepare(sql).run();
+			} catch (e) {
+				console.warn(`sql skip:${e.message}`);
+			}
+		}
 	},
 
 	// 三级 Resend：user/tenant 各加 resend_token，全部幂等
@@ -437,7 +457,14 @@ const dbInit = {
 						region TEXT NOT NULL DEFAULT '',
 						endpoint TEXT NOT NULL DEFAULT '',
 						s3_access_key TEXT NOT NULL DEFAULT '',
-						s3_secret_key TEXT NOT NULL DEFAULT ''
+						s3_secret_key TEXT NOT NULL DEFAULT '',
+						smtp_status INTEGER NOT NULL DEFAULT 1,
+						smtp_host TEXT NOT NULL DEFAULT '',
+						smtp_port INTEGER NOT NULL DEFAULT 587,
+						smtp_tls TEXT NOT NULL DEFAULT '',
+						smtp_username TEXT NOT NULL DEFAULT '',
+						smtp_password TEXT NOT NULL DEFAULT '',
+						smtp_domains TEXT NOT NULL DEFAULT ''
 					)
 				`),
 				c.env.db.prepare(`
