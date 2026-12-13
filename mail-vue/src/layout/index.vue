@@ -101,6 +101,12 @@ onBeforeUnmount(() => {
 }
 
 .el-header {
+  /* backdrop-filter 会创建层叠上下文；必须给顶栏明确层级，
+     否则其内部浮层（搜索面板等）会被后面 DOM 的邮件列表
+     positioned 元素盖住。98 < 移动端遮罩 99 / 账号栏 100 / 侧栏抽屉 101，
+     头像下拉已 teleport 到 body（EP z-index 2000+），不受此限。 */
+  position: relative;
+  z-index: 98;
   background: color-mix(in srgb, var(--card-bg) 86%, transparent);
   backdrop-filter: blur(10px) saturate(1.3);
   border-bottom: solid 1px var(--light-border-color);

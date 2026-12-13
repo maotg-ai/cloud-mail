@@ -42,7 +42,6 @@
       <el-dropdown
         ref="userDropdownRef"
         trigger="click"
-        :teleported="false"
         popper-class="detail-dropdown"
         @visible-change="userCardVisible = $event"
       >
@@ -292,8 +291,18 @@ function handleUserCardPointerEvent(event) {
   }
 }
 
+// EP el-dropdown 本身不处理 Esc（焦点不在触发器上时更关不掉），补上；
+// capture + stopPropagation 避免同一次 Esc 又触发阅读页返回/撰写关闭
+function handleUserCardKeydown(event) {
+  if (event.key !== 'Escape' || !userCardVisible.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  userDropdownRef.value?.handleClose()
+}
+
 onMounted(() => {
   document.addEventListener('pointerdown', handleUserCardPointerDown, true)
+  document.addEventListener('keydown', handleUserCardKeydown, true)
   outsidePointerEvents.forEach(type => {
     document.addEventListener(type, handleUserCardPointerEvent, true)
   })
@@ -301,6 +310,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleUserCardPointerDown, true)
+  document.removeEventListener('keydown', handleUserCardKeydown, true)
   outsidePointerEvents.forEach(type => {
     document.removeEventListener(type, handleUserCardPointerEvent, true)
   })
@@ -308,8 +318,10 @@ onBeforeUnmount(() => {
 
 </script>
 <style>
+/* 头像下拉 teleport 到 body，scoped :deep 够不着，圆角放全局 */
 .detail-dropdown {
   color: var(--el-text-color-primary) !important;
+  border-radius: 12px !important;
 }
 </style>
 <style lang="scss" scoped>

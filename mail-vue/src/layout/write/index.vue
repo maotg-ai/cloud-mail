@@ -807,6 +807,9 @@ function close() {
 <style scoped lang="scss">
 .send {
   position: fixed;
+  /* 高于顶栏 98 / 侧栏抽屉 101，低于 EP teleport 浮层 2000+
+     （撰写内 select/下拉/联系人弹窗 teleport 到 body） */
+  z-index: 1000;
   top: 0;
   left: 0;
   width: 100%;
