@@ -1,4 +1,4 @@
-name = "maily-smtp-test"
+name = "cloud-mail"
 main = "src/index.js"
 compatibility_date = "2025-06-04"
 keep_vars = true
@@ -8,12 +8,12 @@ enabled = true
 
 [[d1_databases]]
 binding = "db"
-database_name = "maily-smtp-test-db"
-database_id = "547ba4c9-4118-4505-a222-41f5f5959f99"
+database_name = "cloud-mail"
+database_id = "1730cc99-4f2c-4c29-b50f-8195ce6df6be"
 
 [[kv_namespaces]]
 binding = "kv"
-id = "debe9422f3b44351849af060f6192a62"
+id = "7b9b9adbb4c94905937f4af6f62538c1"
 
 #[[r2_buckets]]
 #binding = "r2"			# R2 binding name; do not change
