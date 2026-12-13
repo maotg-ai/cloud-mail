@@ -200,6 +200,20 @@
                 </div>
               </div>
               <div class="setting-item">
+                <div>
+                  <span>{{ $t('smtpRelay') }}</span>
+                  <el-tooltip effect="dark" :content="$t('smtpRelayDesc')">
+                    <Icon class="warning" icon="fe:warning" width="18" height="18"/>
+                  </el-tooltip>
+                </div>
+                <div class="forward">
+                  <span class="status-pill" :class="setting.smtpStatus === 0 && setting.smtpHost ? 'is-on' : 'is-off'">{{ setting.smtpStatus === 0 && setting.smtpHost ? $t('enabled') : $t('disabled') }}</span>
+                  <el-button class="opt-button" style="margin-top: 0" @click="openSmtpSetting" size="small" type="primary">
+                    <Icon icon="fluent:settings-48-regular" width="16" height="16"/><span>{{ $t('configure') }}</span>
+                  </el-button>
+                </div>
+              </div>
+              <div class="setting-item">
                 <div><span>{{ $t('blackList') }}</span></div>
                 <div>
                   <el-button class="opt-button" style="margin-top: 0" @click="openBlackListForm" size="small"
@@ -463,6 +477,26 @@
           </el-select>
           <el-input type="text" :placeholder="$t('addResendTokenDesc')" v-model="resendTokenForm.token" @keyup.enter="saveResendToken"/>
           <el-button type="primary" :loading="settingLoading" @click="saveResendToken">{{ $t('save') }}</el-button>
+        </form>
+      </el-dialog>
+      <el-dialog v-model="smtpSettingShow" :title="$t('smtpRelay')" width="380" @closed="smtpForm.password = ''">
+        <form @submit.prevent>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px">
+            <span>{{ $t('enabled') }}</span>
+            <el-switch :active-value="0" :inactive-value="1" v-model="smtpForm.status"/>
+          </div>
+          <el-input type="text" :placeholder="$t('smtpHost')" v-model="smtpForm.host"/>
+          <el-input type="number" style="margin-top:15px" :placeholder="$t('smtpPort')" v-model.number="smtpForm.port"/>
+          <el-select style="margin-top:15px;width:100%" v-model="smtpForm.tls" :placeholder="$t('smtpTlsAuto')">
+            <el-option :label="$t('smtpTlsAuto')" value=""/>
+            <el-option label="STARTTLS (587)" value="starttls"/>
+            <el-option label="TLS (465)" value="tls"/>
+            <el-option label="None" value="none"/>
+          </el-select>
+          <el-input type="text" style="margin-top:15px" :placeholder="$t('smtpUsername')" v-model="smtpForm.username"/>
+          <el-input type="password" show-password style="margin-top:15px" :placeholder="$t('smtpPassword')" v-model="smtpForm.password"/>
+          <el-input type="text" style="margin-top:15px" :placeholder="$t('smtpDomains')" v-model="smtpForm.domains"/>
+          <el-button type="primary" :loading="settingLoading" @click="saveSmtpSetting">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
       <el-dialog v-model="turnstileShow" :title="$t('addTurnstileSecret')" width="340"
@@ -915,6 +949,7 @@ const accountStore = useAccountStore();
 const userStore = useUserStore();
 const editTitleShow = ref(false)
 const resendTokenFormShow = ref(false)
+const smtpSettingShow = ref(false)
 const blackFormShow = ref(false)
 const autoCleanShow = ref(false)
 const aiCodeFilterShow = ref(false)
@@ -951,6 +986,15 @@ const loginVerifyCountShow = ref(false)
 const resendTokenForm = reactive({
   domain: '',
   token: '',
+})
+const smtpForm = reactive({
+  status: 1,
+  host: '',
+  port: 587,
+  tls: '',
+  username: '',
+  password: '',
+  domains: ''
 })
 const turnstileForm = reactive({
   siteKey: '',
@@ -1585,6 +1629,29 @@ function openCut() {
   }
 }
 
+function openSmtpSetting() {
+  smtpForm.status = setting.value.smtpStatus ?? 1
+  smtpForm.host = setting.value.smtpHost || ''
+  smtpForm.port = setting.value.smtpPort || 587
+  smtpForm.tls = setting.value.smtpTls || ''
+  smtpForm.username = setting.value.smtpUsername || ''
+  smtpForm.password = ''
+  smtpForm.domains = setting.value.smtpDomains || ''
+  smtpSettingShow.value = true
+}
+
+function saveSmtpSetting() {
+  editSetting({
+    smtpStatus: smtpForm.status,
+    smtpHost: smtpForm.host.trim(),
+    smtpPort: smtpForm.port,
+    smtpTls: smtpForm.tls,
+    smtpUsername: smtpForm.username.trim(),
+    smtpPassword: smtpForm.password,
+    smtpDomains: smtpForm.domains.trim()
+  })
+}
+
 function openResendForm() {
   resendTokenFormShow.value = true
 }
@@ -1632,6 +1699,7 @@ function change(e) {
   delete settingForm.s3AccessKey
   delete settingForm.s3SecretKey
   delete settingForm.tgBotToken
+  delete settingForm.smtpPassword
   delete settingForm.resendTokens
   editSetting(settingForm, false)
 }
@@ -1672,6 +1740,7 @@ function editSetting(settingForm, refreshStatus = true) {
     }
     editTitleShow.value = false
     resendTokenFormShow.value = false
+    smtpSettingShow.value = false
     turnstileShow.value = false
     tgSettingShow.value = false
     thirdEmailShow.value = false

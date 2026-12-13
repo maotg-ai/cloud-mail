@@ -25,6 +25,7 @@ import { att } from '../entity/att';
 import telegramService from './telegram-service';
 import webhookService from './webhook-service';
 import forwardMime from '../utils/forward-mime';
+import { resolveSmtpConfig, sendBySmtp } from './smtp-service';
 import verifyUtils from '../utils/verify-utils';
 import { notifyMailWsFromContext } from '../websocket/notify';
 import proxyService from './proxy-service';
@@ -421,7 +422,8 @@ const emailService = {
 		ccEmail.forEach(address => takenAddress.add(address.toLowerCase()));
 		bccEmail = bccEmail.filter(address => !takenAddress.has(address.toLowerCase()));
 
-		const { resendTokens, r2Domain, send, domainList } = await settingService.query(c);
+		const settingRow = await settingService.query(c);
+		const { resendTokens, r2Domain, send, domainList } = settingRow;
 
 		// 引用正文里的 /proxy?url= 还原成原始外链再发。
 		content = proxyService.restoreHtml(content);
@@ -504,9 +506,11 @@ const emailService = {
 			resendToken = resendTokens[domain];
 		}
 		const useCloudflareEmail = !!c.env.email;
+		// SMTP 中继：系统设置启用且发件域名在允许列表内时优先于 Resend/CF。
+		const smtpConfig = resolveSmtpConfig(settingRow, domain);
 
 		//如果接收方存在站外邮箱，又没有发信服务
-		if (!useCloudflareEmail && !resendToken && !allInternal) {
+		if (!useCloudflareEmail && !resendToken && !smtpConfig && !allInternal) {
 			throw new BizError(t('noSendProvider'));
 		}
 
@@ -560,22 +564,24 @@ const emailService = {
 
 		// sendParams 用于渠道请求，saveParams 保留保存记录所需的账号、权限和附件数据。
 		const context = {
-			separate, allInternal, useCloudflareEmail, resendToken, sendParams,
+			separate, allInternal, useCloudflareEmail, resendToken, smtpConfig, sendParams,
 			saveParams: {
 				accountId, userId, name, subject, text, html,
 				sendEmail: accountRow.email,
 				ccEmail, bccEmail,
 				messageId: emailRow.messageId,
-				sendType, useCloudflareEmail: !resendToken && useCloudflareEmail, roleRow, r2Domain,
+				sendType, useCloudflareEmail: !smtpConfig && !resendToken && useCloudflareEmail, roleRow, r2Domain,
 				imageDataList, attachments
 			}
 		};
 
-		// 全部站内收件人走本地投递；站外发送解析到 Resend token 就走 Resend
-		// （个人配置才有意义），无 token 时走原有 Cloudflare 发信路径。
+		// 全部站内收件人走本地投递；站外发送优先 SMTP 中继，其次 Resend，
+		// 都没有时走原有 Cloudflare 发信路径。
 		let deliveries;
 		if (allInternal) {
 			deliveries = this.sendInternal(c, context);
+		} else if (smtpConfig) {
+			deliveries = this.sendSmtp(c, context);
 		} else if (resendToken) {
 			deliveries = this.sendResend(c, context);
 		} else {
@@ -637,6 +643,28 @@ const emailService = {
 			} catch (error) {
 				if (!separate) throw error;
 				// 分开发送遇到渠道错误即停止，已成功的记录由入口汇总。
+				yield { error: { message: error.message } };
+				return;
+			}
+			const emailResult = await this.saveSentEmail(c, {
+				...saveParams, receiveEmail, providerId: result.data.id
+			});
+			yield { emails: [emailResult] };
+		}
+	},
+
+	// SMTP 中继发送：普通发送一封带全部收件人，分开发送逐人一封。
+	async *sendSmtp(c, { separate, smtpConfig, sendParams, saveParams }) {
+		const recipientGroups = separate
+			? sendParams.receiveEmail.map(address => [address])
+			: [sendParams.receiveEmail];
+		const attachments = await this.toCloudflareAttachments(sendParams.attachments || []);
+		for (const receiveEmail of recipientGroups) {
+			let result;
+			try {
+				result = await sendBySmtp(smtpConfig, { ...sendParams, receiveEmail, attachments });
+			} catch (error) {
+				if (!separate) throw error;
 				yield { error: { message: error.message } };
 				return;
 			}

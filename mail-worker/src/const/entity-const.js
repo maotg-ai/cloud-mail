@@ -117,6 +117,10 @@ export const settingConst = {
 		OPEN: 0,
 		CLOSE: 1,
 	},
+	smtpStatus: {
+		OPEN: 0,
+		CLOSE: 1,
+	},
 	webhookStatus: {
 		OPEN: 0,
 		CLOSE: 1,
