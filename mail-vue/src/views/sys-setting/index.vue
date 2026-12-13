@@ -288,7 +288,7 @@
                 </div>
                 <div class="r2domain">
                   <span class="readonly-note">{{ $t('storageTypeNote') }}</span>
-                  <div class="storage-type">
+                  <div class="storage-type" v-if="setting.storageType">
                     <el-tag>{{ setting.storageType }}</el-tag>
                   </div>
                 </div>
@@ -360,7 +360,7 @@
               <div class="setting-item">
                 <div><span>Site key</span></div>
                 <div class="bot-verify">
-                  <span>{{ maskSiteKey(setting.siteKey) }}</span>
+                  <span v-if="setting.siteKey">{{ maskSiteKey(setting.siteKey) }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
                     <Icon icon="lsicon:edit-outline" width="16" height="16"/><span>{{ $t('edit') }}</span>
                   </el-button>
@@ -369,7 +369,7 @@
               <div class="setting-item">
                 <div><span>Secret key</span></div>
                 <div class="bot-verify">
-                  <span> {{ setting.secretKey }} </span>
+                  <span v-if="setting.secretKey">{{ setting.secretKey }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="turnstileShow = true">
                     <Icon icon="lsicon:edit-outline" width="16" height="16"/><span>{{ $t('edit') }}</span>
                   </el-button>
@@ -2082,7 +2082,7 @@ function editSetting(settingForm, refreshStatus = true) {
   gap: 10px;
   overflow: hidden;
 
-  span {
+  > span {
     display: inline-flex;
     align-items: center;
     padding: 3px 11px;
@@ -2142,14 +2142,29 @@ function editSetting(settingForm, refreshStatus = true) {
 
 .opt-button {
   width: fit-content !important;
-  min-width: 38px;
+  min-width: 76px;
+  height: 32px;
+  padding: 0 12px !important;
+  flex-shrink: 0;
   border-radius: 10px !important;
   font-size: 13px;
+  line-height: 1;
 
   :deep(> span) {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    white-space: nowrap;
+  }
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
   }
 }
 
@@ -2252,7 +2267,7 @@ function editSetting(settingForm, refreshStatus = true) {
   align-items: center;
   gap: 10px;
 
-  span {
+  > span {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -2328,7 +2343,7 @@ function editSetting(settingForm, refreshStatus = true) {
   gap: 10px;
   align-items: center;
 
-  span {
+  > span {
     display: inline-flex;
     align-items: center;
     padding: 3px 11px;
