@@ -144,7 +144,7 @@
 </template>
 <script setup>
 import {Icon} from "@iconify/vue";
-import {defineOptions, nextTick, reactive, ref} from "vue";
+import {computed, defineOptions, nextTick, reactive, ref} from "vue";
 import {roleAdd, roleDelete, rolePermTree, roleRoleList, roleSet, roleSetDef} from "@/request/role.js";
 import loading from '@/components/loading/index.vue';
 import {useRoleStore} from "@/store/role.js";
@@ -152,12 +152,13 @@ import {useUserStore} from "@/store/user.js";
 import {useSettingStore} from "@/store/setting.js";
 import {isEmail, isDomain} from "@/utils/verify-utils.js";
 import {useI18n} from "vue-i18n";
+import {refreshWebsiteConfig} from "@/utils/website-config.js";
 
 defineOptions({
   name: 'role'
 })
 
-const {domainList} = useSettingStore();
+const settingStore = useSettingStore();
 const {t, locale} = useI18n();
 const userStore = useUserStore();
 const roleStore = useRoleStore();
@@ -190,7 +191,10 @@ const form = reactive({
   availDomain: []
 })
 
-let domainOptions = []
+const domainOptions = computed(() => settingStore.domainList.map(domain => {
+  const cleanDomain = domain.replace(/^@/, '');
+  return {label: cleanDomain, value: cleanDomain};
+}))
 
 const expand = ref(false)
 
@@ -202,15 +206,12 @@ rolePermTree().then(tree => {
   treeList.push(...tree)
 })
 
-domainOptions = domainList.map(domain => {
-  const cleanDomain = domain.replace(/^@/, '');
-  return {label: cleanDomain, value: cleanDomain};
-});
+refreshWebsiteConfig()
 
 
 function availDomainChange() {
   const index = form.availDomain.findIndex(domain => {
-    return !domainOptions.map(option => option.value).includes(domain)
+    return !domainOptions.value.map(option => option.value).includes(domain)
   })
   if (index > -1) {
     form.availDomain.splice(index, 1)
@@ -339,6 +340,7 @@ function openRoleSet(role) {
   chooseRole = role
   dialogType.title = t('changeRoleTitle')
   dialogType.type = 'set'
+  refreshWebsiteConfig()
   roleFormShow.value = true
   form.sort = role.sort
   form.name = role.name
@@ -357,6 +359,7 @@ function openRoleSet(role) {
 function openAddRole() {
   dialogType.title = t('addRoleTitle')
   dialogType.type = 'add'
+  refreshWebsiteConfig()
   roleFormShow.value = true
 }
 

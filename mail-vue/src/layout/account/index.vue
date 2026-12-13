@@ -139,6 +139,7 @@ import {
   accountSetAsTop
 } from "@/request/account.js";
 import {sleep} from "@/utils/time-utils.js"
+import {refreshWebsiteConfig} from "@/utils/website-config.js";
 import {isEmail} from "@/utils/verify-utils.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useAccountStore} from "@/store/account.js";
@@ -365,6 +366,7 @@ function changeAccount(account) {
 }
 
 function add() {
+  refreshWebsiteConfig()
   addForm.suffix = addForm.suffix || settingStore.domainList[0]
   showAdd.value = true
   setTimeout(() => {

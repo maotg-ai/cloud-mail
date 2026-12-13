@@ -158,7 +158,7 @@ import {useRoute} from "vue-router";
 import {computed, nextTick, onBeforeUnmount, reactive, ref, watch} from "vue";
 import {login} from "@/request/login.js";
 import {register} from "@/request/login.js";
-import {websiteConfig} from "@/request/setting.js";
+import {refreshWebsiteConfig as refreshSiteConfig} from "@/utils/website-config.js";
 import {isEmail} from "@/utils/verify-utils.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useAccountStore} from "@/store/account.js";
@@ -172,7 +172,6 @@ import {useI18n} from "vue-i18n";
 import {oauthBindUser, oauthLinuxDoLogin, oauthGithubLogin, oauthGoogleLogin} from "@/request/ouath.js";
 import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
 import loading from "@/components/loading/index.vue";
-import {applyBrandColor} from "@/utils/brand.js";
 
 const {t} = useI18n();
 const accountStore = useAccountStore();
@@ -223,9 +222,9 @@ const registerForm = reactive({
   confirmPassword: '',
   code: null
 })
-const domainList = settingStore.domainList;
+const domainList = computed(() => settingStore.domainList);
 const registerLoading = ref(false)
-suffix.value = domainList[0]
+suffix.value = domainList.value[0]
 const verifyShow = ref(false)
 let verifyToken = ''
 let turnstileId = null
@@ -514,18 +513,20 @@ async function saveToken(token) {
 }
 
 function refreshWebsiteConfig() {
-  websiteConfig().then(setting => {
-    settingStore.settings = setting
-    applyBrandColor(setting.brandColor)
-    settingStore.domainList = setting.domainList
-    if (!suffix.value && setting.domainList.length > 0) {
+  refreshSiteConfig().then(setting => {
+    if (setting && (!suffix.value || !setting.domainList.includes(suffix.value)) && setting.domainList.length > 0) {
       suffix.value = setting.domainList[0]
     }
-    document.title = setting.title
-  }).catch(e => {
-    console.error(e)
   })
 }
+
+// 进入登录/注册页时刷新域名列表（登录与注册共用 suffix 下拉）
+refreshWebsiteConfig()
+watch(domainList, (list) => {
+  if (list.length > 0 && !list.includes(suffix.value)) {
+    suffix.value = list[0]
+  }
+})
 
 
 function submitRegister() {

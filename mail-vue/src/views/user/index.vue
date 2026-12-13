@@ -403,7 +403,7 @@
 </template>
 
 <script setup>
-import {defineOptions, h, reactive, ref, watch} from 'vue'
+import {computed, defineOptions, h, reactive, ref, watch} from 'vue'
 import {
   userList,
   userDelete,
@@ -426,6 +426,7 @@ import {isEmail} from "@/utils/verify-utils.js";
 import {useRoleStore} from "@/store/role.js";
 import {useUserStore} from "@/store/user.js";
 import {useI18n} from 'vue-i18n';
+import {refreshWebsiteConfig} from "@/utils/website-config.js";
 
 defineOptions({
   name: 'user'
@@ -486,7 +487,7 @@ const triggerRef = ref({
     return position.value;
   }
 })
-const domainList = settingStore.domainList
+const domainList = computed(() => settingStore.domainList)
 
 const addForm = reactive({
   email: '',
@@ -561,6 +562,13 @@ watch(() => userStore.refreshList, () => {
 })
 
 getUserList()
+refreshWebsiteConfig()
+
+watch(domainList, (list) => {
+  if (list.length > 0 && !list.includes(addForm.suffix)) {
+    addForm.suffix = list[0]
+  }
+})
 
 const filterItem = reactive({
   send: ['normal', 'del'],
@@ -740,6 +748,8 @@ function resetAddForm() {
 }
 
 function openAdd() {
+  // 打开弹窗时刷新域名列表，会话中新建的租户域名不用强刷即可选
+  refreshWebsiteConfig()
   showAdd.value = true
 }
 

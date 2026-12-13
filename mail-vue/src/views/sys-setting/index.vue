@@ -889,6 +889,7 @@ import loading from "@/components/loading/index.vue";
 import {getTextWidth} from "@/utils/text.js";
 import {fileToBase64} from "@/utils/file-utils.js"
 import {useI18n} from 'vue-i18n';
+import {refreshWebsiteConfig} from "@/utils/website-config.js";
 import axios from "axios";
 
 defineOptions({
@@ -1043,8 +1044,14 @@ function getSettings() {
   settingReady.value = false
   settingQuery().then(settingData => {
     setting.value = settingData
-    settingStore.domainList = settingData.domainList;
-    resendTokenForm.domain = setting.value.domainList[0]
+    // settingQuery 的 domainList 只有 env 域名，覆盖 store 会抹掉租户域名；
+    // 改走 websiteConfig 刷新（env + 启用租户域名）
+    refreshWebsiteConfig().then(() => {
+      if (!settingStore.domainList.includes(resendTokenForm.domain)) {
+        resendTokenForm.domain = settingStore.domainList[0]
+      }
+    })
+    resendTokenForm.domain = settingStore.domainList[0] || setting.value.domainList[0]
     loginOpacity.value = setting.value.loginOpacity
     minEmailPrefix.value = setting.value.minEmailPrefix
     firstLoading.value = false
