@@ -6,6 +6,7 @@ import account from '../entity/account';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { isDel } from '../const/entity-const';
 import { toUtc } from '../utils/date-uitil';
+import { maskToken, normalizeResendToken } from '../utils/token-mask';
 
 // 多租户（客户交付版）：一个租户 = 一个客户域名 + 品牌 + 配额。
 // 本 service 只依赖 entity/orm，避免与 login/account/setting service 循环引用。
@@ -43,6 +44,13 @@ function normalizeParams(params = {}) {
 	return { name, domain, brandTitle, brandColor, maxUsers, maxAccounts, expireTime, status };
 }
 
+// 对外返回的租户行：去掉完整 resend_token，只留是否已配置 + 掩码
+function publicRow(row) {
+	if (!row) return row;
+	const { resendToken, ...rest } = row;
+	return { ...rest, resendConfigured: !!String(resendToken || '').trim(), resendMask: maskToken(resendToken) };
+}
+
 const tenantService = {
 
 	async list(c) {
@@ -65,7 +73,7 @@ const tenantService = {
 			row.accountCount = accountMap[row.tenantId] || 0;
 			row.expired = this.isExpired(row);
 		}
-		return rows;
+		return rows.map(publicRow);
 	},
 
 	async add(c, params) {
@@ -74,8 +82,13 @@ const tenantService = {
 		if (exist) {
 			throw new BizError('该域名已被其他租户使用');
 		}
-		const row = await orm(c).insert(tenant).values(data).returning().get();
-		return row;
+		// 租户共享 Resend Key：新建时传了就存（空字符串 = 未配置）
+		const resendToken = normalizeResendToken(params.resendToken);
+		if (resendToken === null) {
+			throw new BizError('Resend API Key 格式不正确');
+		}
+		const row = await orm(c).insert(tenant).values({ ...data, resendToken }).returning().get();
+		return publicRow(row);
 	},
 
 	async update(c, params) {
@@ -92,8 +105,16 @@ const tenantService = {
 		if (domainOwner && domainOwner.tenantId !== tenantId) {
 			throw new BizError('该域名已被其他租户使用');
 		}
+		// resendToken 语义：不传 = 不改；传空字符串 = 清除；传非空 = 覆盖
+		if (Object.prototype.hasOwnProperty.call(params, 'resendToken')) {
+			const resendToken = normalizeResendToken(params.resendToken);
+			if (resendToken === null) {
+				throw new BizError('Resend API Key 格式不正确');
+			}
+			data.resendToken = resendToken;
+		}
 		await orm(c).update(tenant).set(data).where(eq(tenant.tenantId, tenantId)).run();
-		return this.selectById(c, tenantId);
+		return publicRow(await this.selectById(c, tenantId));
 	},
 
 	async delete(c, params) {

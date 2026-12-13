@@ -41,6 +41,14 @@
               <span v-else>{{ $t('unlimited') }}</span>
             </template>
           </el-table-column>
+          <el-table-column label="Resend" min-width="120">
+            <template #default="props">
+              <el-tag v-if="props.row.resendConfigured" type="success" disable-transitions>
+                {{ props.row.resendMask }}
+              </el-tag>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
           <el-table-column :label="$t('tabStatus')" min-width="80">
             <template #default="props">
               <el-tag v-if="props.row.status === 1" type="success" disable-transitions>{{ $t('tenantEnabled') }}</el-tag>
@@ -90,6 +98,13 @@
           <el-date-picker v-model="form.expireDate" type="date" clearable
                           :placeholder="$t('tenantExpirePlaceholder')"/>
         </el-form-item>
+        <el-form-item :label="$t('tenantResendKey')">
+          <el-input v-model="form.resendToken" type="password" show-password autocomplete="off"
+                    :placeholder="form.resendConfigured ? $t('tenantResendConfigured', {msg: form.resendMask}) : $t('tenantResendPlaceholder')"/>
+          <el-checkbox v-if="form.tenantId && form.resendConfigured" v-model="form.clearResend">
+            {{ $t('tenantResendClear') }}
+          </el-checkbox>
+        </el-form-item>
         <el-form-item :label="$t('tabStatus')">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0"
                      :active-text="$t('tenantEnabled')" :inactive-text="$t('tenantDisabled')"/>
@@ -131,7 +146,11 @@ const form = reactive({
   maxUsers: 0,
   maxAccounts: 0,
   expireDate: null,
-  status: 1
+  status: 1,
+  resendToken: '',
+  resendConfigured: false,
+  resendMask: '',
+  clearResend: false
 })
 
 getList(true)
@@ -160,6 +179,10 @@ function resetForm() {
   form.maxAccounts = 0
   form.expireDate = null
   form.status = 1
+  form.resendToken = ''
+  form.resendConfigured = false
+  form.resendMask = ''
+  form.clearResend = false
 }
 
 function openAdd() {
@@ -177,6 +200,10 @@ function openEdit(row) {
   form.maxAccounts = row.maxAccounts || 0
   form.expireDate = row.expireTime ? tzDayjs(row.expireTime).subtract(1, 'second').toDate() : null
   form.status = row.status
+  form.resendToken = ''
+  form.resendConfigured = !!row.resendConfigured
+  form.resendMask = row.resendMask || ''
+  form.clearResend = false
   showForm.value = true
 }
 
@@ -202,6 +229,14 @@ function submit() {
         ? dayjs(form.expireDate).add(1, 'day').startOf('day').utc().format('YYYY-MM-DD HH:mm:ss')
         : null,
     status: form.status
+  }
+  // resendToken：新建直接带；编辑时勾清除传空串、填了新值传新值、都没动则不传（不改）
+  if (!form.tenantId) {
+    payload.resendToken = form.resendToken.trim()
+  } else if (form.clearResend) {
+    payload.resendToken = ''
+  } else if (form.resendToken.trim()) {
+    payload.resendToken = form.resendToken.trim()
   }
   submitLoading.value = true
   const request = form.tenantId ? tenantUpdate(payload) : tenantAdd(payload)

@@ -24,6 +24,7 @@ import starService from './star-service';
 import userContext from '../security/user-context';
 import tenant from '../entity/tenant';
 import tenantService from './tenant-service';
+import { maskToken, normalizeResendToken } from '../utils/token-mask';
 
 const userService = {
 
@@ -60,6 +61,36 @@ const userService = {
 		return user;
 	},
 
+
+	async getMyResend(c, userId) {
+		const userRow = await this.selectById(c, userId);
+		if (!userRow) {
+			throw new BizError(t('authExpired'), 401);
+		}
+		let tenantConfigured = false;
+		let tenantMask = '';
+		if (userRow.tenantId) {
+			const tenantRow = await tenantService.selectById(c, userRow.tenantId);
+			tenantConfigured = !!String(tenantRow?.resendToken || '').trim();
+			tenantMask = maskToken(tenantRow?.resendToken);
+		}
+		return {
+			configured: !!String(userRow.resendToken || '').trim(),
+			mask: maskToken(userRow.resendToken),
+			tenantConfigured,
+			tenantMask
+		};
+	},
+
+	// 保存/清除自己的 Resend Key：传空字符串 = 清除（回落到租户/系统共享配置）
+	async setMyResend(c, params, userId) {
+		const resendToken = normalizeResendToken(params?.resendToken);
+		if (resendToken === null) {
+			throw new BizError('Resend API Key 格式不正确');
+		}
+		await orm(c).update(user).set({ resendToken }).where(eq(user.userId, userId)).run();
+		return this.getMyResend(c, userId);
+	},
 
 	async resetPassword(c, params, userId) {
 
@@ -230,6 +261,10 @@ const userService = {
 		for (const user of list) {
 
 			const userId = user.userId;
+			user.resendConfigured = !!String(user.resendToken || '').trim();
+			delete user.resendToken;
+			delete user.password;
+			delete user.salt;
 
 			user.receiveEmailCount = receiveMap[userId] || 0;
 			user.sendEmailCount = sendMap[userId] || 0;

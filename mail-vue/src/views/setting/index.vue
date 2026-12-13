@@ -60,6 +60,27 @@
         </div>
       </div>
     </div>
+    <div class="preference-item resend-box">
+      <div class="title">{{$t('resendSendTitle')}}</div>
+      <div class="resend-row">
+        <span class="resend-label">{{$t('resendMyKey')}}</span>
+        <el-tag v-if="resendStatus.configured" type="success" disable-transitions>
+          {{$t('resendConfigured')}} {{resendStatus.mask}}
+        </el-tag>
+        <el-tag v-else type="info" disable-transitions>{{$t('resendNotConfigured')}}</el-tag>
+        <el-tag v-if="resendStatus.tenantConfigured" type="warning" disable-transitions>
+          {{$t('resendTenantShared')}} {{resendStatus.tenantMask}}
+        </el-tag>
+      </div>
+      <div class="resend-row">
+        <el-input v-model="resendInput" type="password" show-password autocomplete="off"
+                  :placeholder="$t('resendInputPlaceholder')" class="resend-input"
+                  @keyup.enter="saveResend"/>
+        <el-button type="primary" :loading="resendLoading" @click="saveResend">{{$t('save')}}</el-button>
+        <el-button v-if="resendStatus.configured" :loading="resendLoading" @click="clearResend">{{$t('resendClear')}}</el-button>
+      </div>
+      <div class="resend-tip">{{$t('resendTip')}}</div>
+    </div>
     <div class="del-email" v-perm="'my:delete'">
       <div class="title">{{$t('deleteUser')}}</div>
       <div style="color: var(--regular-text-color);">
@@ -82,7 +103,7 @@
 </template>
 <script setup>
 import {reactive, ref, defineOptions} from 'vue'
-import {resetPassword, userDelete} from "@/request/my.js";
+import {resetPassword, userDelete, getMyResend, setMyResend} from "@/request/my.js";
 import {useUserStore} from "@/store/user.js";
 import router from "@/router/index.js";
 import {accountSetName} from "@/request/account.js";
@@ -154,6 +175,33 @@ function changeLang(lang) {
   }
   localStorage.setItem('setting', JSON.stringify({...setting, lang}))
   window.location.reload()
+}
+
+const resendStatus = reactive({configured: false, mask: '', tenantConfigured: false, tenantMask: ''})
+const resendInput = ref('')
+const resendLoading = ref(false)
+
+getMyResend().then(status => Object.assign(resendStatus, status)).catch(() => {})
+
+function saveResend() {
+  const token = resendInput.value.trim()
+  if (!token || resendLoading.value) return
+  resendLoading.value = true
+  setMyResend(token).then(status => {
+    Object.assign(resendStatus, status)
+    resendInput.value = ''
+    ElMessage({message: t('resendSaveSuccess'), type: 'success', plain: true})
+  }).finally(() => resendLoading.value = false)
+}
+
+function clearResend() {
+  if (resendLoading.value) return
+  resendLoading.value = true
+  setMyResend('').then(status => {
+    Object.assign(resendStatus, status)
+    resendInput.value = ''
+    ElMessage({message: t('resendClearSuccess'), type: 'success', plain: true})
+  }).finally(() => resendLoading.value = false)
 }
 
 const pwdShow = ref(false)
@@ -334,6 +382,29 @@ function submitPwd() {
   .language-select {
     width: 110px;
     max-width: 100%;
+  }
+
+  .resend-box {
+    .resend-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 14px;
+    }
+    .resend-label {
+      font-weight: bold;
+    }
+    .resend-input {
+      width: 340px;
+      max-width: 100%;
+    }
+    .resend-tip {
+      color: var(--regular-text-color);
+      font-size: 13px;
+      line-height: 1.7;
+      max-width: 640px;
+    }
   }
 
   .del-email {

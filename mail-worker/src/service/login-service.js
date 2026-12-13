@@ -276,9 +276,11 @@ const loginService = {
 
 		} else {
 
+			// KV 会话里不存敏感字段
+			const { password, salt, resendToken, ...safeUserRow } = userRow;
 			authInfo = {
 				tokens: [],
-				user: userRow,
+				user: safeUserRow,
 				refreshTime: dayjs().toISOString()
 			};
 

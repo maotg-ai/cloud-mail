@@ -28,6 +28,7 @@ import forwardMime from '../utils/forward-mime';
 import verifyUtils from '../utils/verify-utils';
 import { notifyMailWsFromContext } from '../websocket/notify';
 import proxyService from './proxy-service';
+import tenantService from './tenant-service';
 
 const emailService = {
 
@@ -498,7 +499,15 @@ const emailService = {
 		}
 
 		const domain = emailUtils.getDomain(accountRow.email);
-		const resendToken = resendTokens[domain];
+		// 三级 Resend 配置解析：用户单独配置 → 租户共享配置 → 系统按域名共享配置
+		let resendToken = String(userRow.resendToken || '').trim();
+		if (!resendToken && userRow.tenantId) {
+			const tenantRow = await tenantService.selectById(c, userRow.tenantId);
+			resendToken = String(tenantRow?.resendToken || '').trim();
+		}
+		if (!resendToken) {
+			resendToken = resendTokens[domain];
+		}
 		const useCloudflareEmail = !!c.env.email;
 
 		//如果接收方存在站外邮箱，又没有发信服务
@@ -562,19 +571,20 @@ const emailService = {
 				sendEmail: accountRow.email,
 				ccEmail, bccEmail,
 				messageId: emailRow.messageId,
-				sendType, useCloudflareEmail, roleRow, r2Domain,
+				sendType, useCloudflareEmail: !resendToken && useCloudflareEmail, roleRow, r2Domain,
 				imageDataList, attachments
 			}
 		};
 
-		// 全部站内收件人走本地投递；存在站外收件人时优先 CF，其次 Resend。
+		// 全部站内收件人走本地投递；站外发送解析到 Resend token 就走 Resend
+		// （个人/租户配置才有意义），无 token 时走原有 Cloudflare 发信路径。
 		let deliveries;
 		if (allInternal) {
 			deliveries = this.sendInternal(c, context);
-		} else if (useCloudflareEmail) {
-			deliveries = this.sendCloudflare(c, context);
-		} else {
+		} else if (resendToken) {
 			deliveries = this.sendResend(c, context);
+		} else {
+			deliveries = this.sendCloudflare(c, context);
 		}
 
 		const emailResults = [];

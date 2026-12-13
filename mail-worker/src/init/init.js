@@ -17,7 +17,22 @@ const dbInit = {
 		await this.v3_5DB(c);
 		await this.v3_6DB(c);
 		await this.v3_7DB(c);
+		await this.v3_8DB(c);
 		await userService.initAdmin(c);
+	},
+
+	// 三级 Resend：user/tenant 各加 resend_token，全部幂等
+	async v3_8DB(c) {
+		for (const sql of [
+			`ALTER TABLE user ADD COLUMN resend_token TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE tenant ADD COLUMN resend_token TEXT NOT NULL DEFAULT ''`
+		]) {
+			try {
+				await c.env.db.prepare(sql).run();
+			} catch (e) {
+				console.warn(`sql skip:${e.message}`);
+			}
+		}
 	},
 
 	// 多租户：tenant 表 + user.tenant_id，全部幂等
