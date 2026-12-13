@@ -250,9 +250,7 @@ const dbInit = {
 
 	// 2.0 及之前：最终表结构一次 batch 建好，不再逐步 ALTER
 	async intDB(c) {
-		const noticeContent = 'This project is for learning and communication only. Illegal use is prohibited.<br>Please comply with local laws. The author assumes no legal liability.' +
-			'<br><br>' +
-			'本项目仅供学习交流，禁止用于违法业务。<br>请遵守当地法规，作者不承担任何法律责任。';
+		const noticeContent = '欢迎使用 Maily 邮箱。<br>请遵守当地法规，禁止用于违法业务。';
 
 		try {
 			await c.env.db.batch([
@@ -369,7 +367,7 @@ const dbInit = {
 						reg_key INTEGER NOT NULL DEFAULT 1,
 						reg_verify_count INTEGER NOT NULL DEFAULT 1,
 						add_verify_count INTEGER NOT NULL DEFAULT 1,
-						notice_title TEXT NOT NULL DEFAULT 'Cloud Mail',
+						notice_title TEXT NOT NULL DEFAULT 'Maily 邮箱',
 						notice_content TEXT NOT NULL DEFAULT '',
 						notice_type TEXT NOT NULL DEFAULT 'none',
 						notice_duration INTEGER NOT NULL DEFAULT 0,
@@ -454,11 +452,11 @@ const dbInit = {
 						notice_title, notice_content, notice_type, notice_duration, notice_offset, notice_position, notice_width, notice, no_recipient,
 						login_domain, bucket, region, endpoint, s3_access_key, s3_secret_key
 					)
-					SELECT 0, 0, 0, 0, 'Cloud Mail', 2, 1, 1,
+					SELECT 0, 0, 0, 0, 'Maily 邮箱', 2, 1, 1,
 						'{}', 0, 0.90,
 						'', '', 1, '', 1, '', 0,
 						1, 1, 1,
-						'Cloud Mail', ?, 'none', 0, 0, 'top-right', 340, 0, 1,
+						'Maily 邮箱', ?, 'none', 0, 0, 'top-right', 340, 0, 1,
 						0, '', '', '', '', ''
 					WHERE NOT EXISTS (SELECT 1 FROM setting)
 				`).bind(noticeContent),
