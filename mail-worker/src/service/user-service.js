@@ -82,6 +82,28 @@ const userService = {
 		};
 	},
 
+	// 超级管理员给指定用户设置/清除个人 Resend Key（权限在 security 层限定，仅 env.admin 可达）
+	async setUserResend(c, params) {
+		const userId = Number(params?.userId);
+		if (!userId) {
+			throw new BizError('缺少 userId');
+		}
+		const userRow = await this.selectById(c, userId);
+		if (!userRow) {
+			throw new BizError('用户不存在');
+		}
+		const resendToken = normalizeResendToken(params?.resendToken);
+		if (resendToken === null) {
+			throw new BizError('Resend API Key 格式不正确');
+		}
+		await orm(c).update(user).set({ resendToken }).where(eq(user.userId, userId)).run();
+		return {
+			userId,
+			resendConfigured: !!resendToken,
+			resendMask: maskToken(resendToken)
+		};
+	},
+
 	// 保存/清除自己的 Resend Key：传空字符串 = 清除（回落到租户/系统共享配置）
 	async setMyResend(c, params, userId) {
 		const resendToken = normalizeResendToken(params?.resendToken);
@@ -262,6 +284,7 @@ const userService = {
 
 			const userId = user.userId;
 			user.resendConfigured = !!String(user.resendToken || '').trim();
+			user.resendMask = maskToken(user.resendToken);
 			delete user.resendToken;
 			delete user.password;
 			delete user.salt;

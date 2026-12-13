@@ -97,6 +97,12 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
+          <el-table-column :label="$t('resendUserConfig')" min-width="150" show-overflow-tooltip>
+            <template #default="props">
+              <el-tag v-if="props.row.resendConfigured" type="success" disable-transitions>{{ $t('resendConfigured') }} {{ props.row.resendMask }}</el-tag>
+              <span v-else style="color: var(--regular-text-color)">{{ $t('resendNotConfigured') }}</span>
+            </template>
+          </el-table-column>
           <el-table-column :label="$t('tabSetting')" :width="settingWidth">
             <template #default="props">
               <el-button size="small" type="primary" v-if="(props.row.type === 0 && userStore.user.type !== 0)" >{{ $t('action') }}</el-button>
@@ -112,6 +118,7 @@
                       </el-dropdown-item>
                       <el-dropdown-item v-else @click="restore(props.row)">{{ $t('restore') }}</el-dropdown-item>
                     </template>
+                    <el-dropdown-item v-if="userStore.user.type === 0" @click="openSetResend(props.row)" >{{ $t('resendUserConfig') }}</el-dropdown-item>
                     <el-dropdown-item @click="openAccountList(props.row.userId)" >{{ $t('account') }}</el-dropdown-item>
                     <el-dropdown-item @click="openDetails(props.row)" >{{ $t('details') }}</el-dropdown-item>
                   </el-dropdown-menu>
@@ -167,6 +174,19 @@
         <el-button :disabled="userForm.type === 0" class="btn" :loading="settingLoading" type="primary" @click="setType"
         >{{ $t('save') }}
         </el-button>
+      </div>
+    </el-dialog>
+    <el-dialog class="dialog" v-model="setResendShow" :title="$t('resendUserConfig')" @closed="resetResendForm">
+      <div class="dialog-box">
+        <div style="font-size: 14px">
+          {{ resendForm.email }}
+          <el-tag v-if="resendForm.configured" type="success" disable-transitions>{{ $t('resendConfigured') }} {{ resendForm.mask }}</el-tag>
+          <el-tag v-else type="info" disable-transitions>{{ $t('resendNotConfigured') }}</el-tag>
+        </div>
+        <el-input v-model="resendForm.token" type="password" show-password autocomplete="off"
+                  :placeholder="$t('resendUserInputPlaceholder')" @keyup.enter="saveUserResend"/>
+        <el-button class="btn" type="primary" :loading="settingLoading" @click="saveUserResend">{{ $t('save') }}</el-button>
+        <el-button v-if="resendForm.configured" class="btn" :loading="settingLoading" @click="clearUserResend">{{ $t('resendClear') }}</el-button>
       </div>
     </el-dialog>
     <el-dialog v-model="showAdd" :title="$t('addUser')" @closed="resetAddForm">
@@ -394,7 +414,8 @@ import {
   userRestSendCount,
   userRestore,
   userDeleteAccount,
-  userAllAccount
+  userAllAccount,
+  userSetResend
 } from '@/request/user.js'
 import {roleSelectUse} from "@/request/role.js";
 import {Icon} from "@iconify/vue";
@@ -493,6 +514,8 @@ const accountShow = ref(false)
 const addLoading = ref(false);
 const setTypeShow = ref(false)
 const setPwdShow = ref(false)
+const setResendShow = ref(false)
+const resendForm = reactive({userId: 0, email: '', token: '', configured: false, mask: ''})
 const pagerCount = ref(10)
 const settingLoading = ref(false)
 const tableLoading = ref(true)
@@ -998,6 +1021,50 @@ function openSetType(user) {
 function openSetPwd(user) {
   userForm.userId = user.userId
   setPwdShow.value = true
+}
+
+function openSetResend(user) {
+  chooseUser = user
+  resendForm.userId = user.userId
+  resendForm.email = user.email
+  resendForm.token = ''
+  resendForm.configured = !!user.resendConfigured
+  resendForm.mask = user.resendMask || ''
+  setResendShow.value = true
+}
+
+function resetResendForm() {
+  resendForm.userId = 0
+  resendForm.email = ''
+  resendForm.token = ''
+  resendForm.configured = false
+  resendForm.mask = ''
+}
+
+function applyResendResult(data) {
+  chooseUser.resendConfigured = data.resendConfigured
+  chooseUser.resendMask = data.resendMask
+  resendForm.configured = data.resendConfigured
+  resendForm.mask = data.resendMask
+  resendForm.token = ''
+}
+
+function saveUserResend() {
+  if (settingLoading.value) return
+  settingLoading.value = true
+  userSetResend({userId: resendForm.userId, resendToken: resendForm.token.trim()}).then(data => {
+    applyResendResult(data)
+    ElMessage({message: t('resendSaveSuccess'), type: 'success', plain: true})
+  }).finally(() => settingLoading.value = false)
+}
+
+function clearUserResend() {
+  if (settingLoading.value) return
+  settingLoading.value = true
+  userSetResend({userId: resendForm.userId, resendToken: ''}).then(data => {
+    applyResendResult(data)
+    ElMessage({message: t('resendClearSuccess'), type: 'success', plain: true})
+  }).finally(() => settingLoading.value = false)
 }
 
 function refresh() {

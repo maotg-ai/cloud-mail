@@ -54,6 +54,7 @@ const requirePerms = [
 	'/user/add',
 	'/user/deleteAccount',
 	'/user/allAccount',
+	'/user/setResend',
 	'/regKey/add',
 	'/regKey/list',
 	'/regKey/delete',

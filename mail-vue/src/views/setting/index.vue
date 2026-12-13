@@ -32,6 +32,27 @@
         </div>
       </div>
     </div>
+    <div class="preference-item resend-box">
+      <div class="title">{{$t('resendSendTitle')}}</div>
+      <div class="resend-row">
+        <span class="resend-label">{{$t('resendMyKey')}}</span>
+        <el-tag v-if="resendStatus.configured" type="success" disable-transitions>
+          {{$t('resendConfigured')}} {{resendStatus.mask}}
+        </el-tag>
+        <el-tag v-else type="info" disable-transitions>{{$t('resendNotConfigured')}}</el-tag>
+        <el-tag v-if="resendStatus.tenantConfigured" type="warning" disable-transitions>
+          {{$t('resendTenantShared')}} {{resendStatus.tenantMask}}
+        </el-tag>
+      </div>
+      <div class="resend-row">
+        <el-input v-model="resendInput" type="password" show-password autocomplete="off"
+                  :placeholder="$t('resendInputPlaceholder')" class="resend-input"
+                  @keyup.enter="saveResend"/>
+        <el-button type="primary" :loading="resendLoading" @click="saveResend">{{$t('save')}}</el-button>
+        <el-button v-if="resendStatus.configured" :loading="resendLoading" @click="clearResend">{{$t('resendClear')}}</el-button>
+      </div>
+      <div class="resend-tip">{{$t('resendTip')}}</div>
+    </div>
     <div class="language">
       <div class="title">{{$t('language')}}</div>
       <div class="language-row setting-row">
@@ -59,27 +80,6 @@
           <el-button @click="uiStore.showNotice()">{{$t('viewNotice')}}</el-button>
         </div>
       </div>
-    </div>
-    <div class="preference-item resend-box">
-      <div class="title">{{$t('resendSendTitle')}}</div>
-      <div class="resend-row">
-        <span class="resend-label">{{$t('resendMyKey')}}</span>
-        <el-tag v-if="resendStatus.configured" type="success" disable-transitions>
-          {{$t('resendConfigured')}} {{resendStatus.mask}}
-        </el-tag>
-        <el-tag v-else type="info" disable-transitions>{{$t('resendNotConfigured')}}</el-tag>
-        <el-tag v-if="resendStatus.tenantConfigured" type="warning" disable-transitions>
-          {{$t('resendTenantShared')}} {{resendStatus.tenantMask}}
-        </el-tag>
-      </div>
-      <div class="resend-row">
-        <el-input v-model="resendInput" type="password" show-password autocomplete="off"
-                  :placeholder="$t('resendInputPlaceholder')" class="resend-input"
-                  @keyup.enter="saveResend"/>
-        <el-button type="primary" :loading="resendLoading" @click="saveResend">{{$t('save')}}</el-button>
-        <el-button v-if="resendStatus.configured" :loading="resendLoading" @click="clearResend">{{$t('resendClear')}}</el-button>
-      </div>
-      <div class="resend-tip">{{$t('resendTip')}}</div>
     </div>
     <div class="del-email" v-perm="'my:delete'">
       <div class="title">{{$t('deleteUser')}}</div>

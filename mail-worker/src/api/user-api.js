@@ -55,3 +55,8 @@ app.delete('/user/deleteAccount', async (c) => {
 });
 
 
+
+app.put('/user/setResend', async (c) => {
+	const data = await userService.setUserResend(c, await c.req.json());
+	return c.json(result.ok(data));
+});
