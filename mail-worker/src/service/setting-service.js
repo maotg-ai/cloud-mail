@@ -207,6 +207,17 @@ const settingService = {
 			update[k] = v;
 		}
 		await orm(c).update(setting).set(update).returning().get();
+		// 启用 SMTP 中继时批量修复已有用户发信权限：默认角色旧版初始化为
+		// send_type='ban'，配置中继前注册的用户绑该角色会被禁发外部邮件，
+		// 管理员误以为要删邮箱重建。只修默认角色的 ban/internal，不动
+		// 管理员自建的限制角色，不删账号、不动邮件。
+		if (isSmtpOnly && update.smtpStatus === 0 && update.smtpHost) {
+			await c.env.db.prepare(
+				`UPDATE role SET send_type = 'count',
+				 send_count = CASE WHEN send_count IS NULL OR send_count = 0 THEN 100 ELSE send_count END
+				 WHERE is_default = 1 AND send_type IN ('ban', 'internal')`
+			).run().catch(() => null);
+		}
 		await this.refresh(c);
 	},
 
