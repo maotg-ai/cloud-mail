@@ -142,6 +142,7 @@ const settingService = {
 		settingRow.loginVerifyOpen = loginVerifyOpen
 
 		settingRow.storageType = await r2Service.storageType(c);
+		settingRow.buildVersion = constant.BUILD_VERSION;
 
 		return settingRow;
 	},
