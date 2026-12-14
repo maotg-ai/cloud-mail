@@ -9,7 +9,7 @@ app.put('/setting/set', async (c) => {
 });
 
 app.get('/setting/query', async (c) => {
-	const setting = await settingService.get(c);
+	const setting = await settingService.get(c, true);
 	return c.json(result.ok(setting));
 });
 

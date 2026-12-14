@@ -207,7 +207,7 @@
                   </el-tooltip>
                 </div>
                 <div class="forward">
-                  <span class="status-pill" :class="setting.smtpStatus === 0 && setting.smtpHost ? 'is-on' : 'is-off'">{{ setting.smtpStatus === 0 && setting.smtpHost ? $t('enabled') : $t('disabled') }}</span>
+                  <span class="status-pill" :class="Number(setting.smtpStatus) === 0 && setting.smtpHost ? 'is-on' : 'is-off'">{{ Number(setting.smtpStatus) === 0 && setting.smtpHost ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" style="margin-top: 0" @click="openSmtpSetting" size="small" type="primary">
                     <Icon icon="fluent:settings-48-regular" width="16" height="16"/><span>{{ $t('configure') }}</span>
                   </el-button>
@@ -1630,9 +1630,9 @@ function openCut() {
 }
 
 function openSmtpSetting() {
-  smtpForm.status = setting.value.smtpStatus ?? 1
+  smtpForm.status = Number(setting.value.smtpStatus ?? 1) === 0 ? 0 : 1
   smtpForm.host = setting.value.smtpHost || ''
-  smtpForm.port = setting.value.smtpPort || 587
+  smtpForm.port = Number(setting.value.smtpPort) || 587
   smtpForm.tls = setting.value.smtpTls || ''
   smtpForm.username = setting.value.smtpUsername || ''
   smtpForm.password = ''
@@ -1641,7 +1641,7 @@ function openSmtpSetting() {
 }
 
 function saveSmtpSetting() {
-  editSetting({
+  const form = {
     smtpStatus: smtpForm.status,
     smtpHost: smtpForm.host.trim(),
     smtpPort: smtpForm.port,
@@ -1649,6 +1649,10 @@ function saveSmtpSetting() {
     smtpUsername: smtpForm.username.trim(),
     smtpPassword: smtpForm.password,
     smtpDomains: smtpForm.domains.trim()
+  }
+  editSetting(form)?.then(() => {
+    const {smtpPassword, ...rest} = form
+    Object.assign(setting.value, rest)
   })
 }
 
@@ -1725,7 +1729,7 @@ function editSetting(settingForm, refreshStatus = true) {
   if (settingLoading.value) return
   settingLoading.value = true
 
-  settingSet(settingForm).then(() => {
+  return settingSet(settingForm).then(() => {
     settingLoading.value = false
     ElMessage({
       message: t('saveSuccessMsg'),

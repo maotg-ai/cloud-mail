@@ -78,10 +78,12 @@ const settingService = {
 		return setting;
 	},
 
-	async get(c) {
+	async get(c, fresh = false) {
 
+		// 管理员查询直读 DB：保存后 refresh 写 KV，KV 最终一致性可能短暂返回旧值，
+		// 导致刚保存的 SMTP 等配置回显成旧状态。websiteConfig 等公开路径仍走缓存。
 		const [settingRow, recordList] = await Promise.all([
-			await this.query(c),
+			fresh ? await this.refresh(c) : await this.query(c),
 			verifyRecordService.selectListByIP(c)
 		]);
 
