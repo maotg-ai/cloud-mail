@@ -22,8 +22,10 @@ const settingService = {
 	async ensureSmtpColumns(c) {
 		if (smtpColumnsEnsured) return 0;
 		const added = await dbInit.ensureSmtpColumns(c);
-		smtpColumnsEnsured = true;
-		return added;
+		// 只有确认列齐全（added>=0）才缓存；失败/表不存在下次重试，
+		// 否则一次瞬时失败会让该 isolate 永远不补列。
+		if (added >= 0) smtpColumnsEnsured = true;
+		return Math.max(added, 0);
 	},
 
 	async refresh(c) {
@@ -189,7 +191,21 @@ const settingService = {
 			params.loginVerifyCount = 1;
 		}
 
-		await orm(c).update(setting).set({ ...params }).returning().get();
+		// 只更新实体里存在的列：整表保存会带 domainList/projectLink/hasR2 等
+		// 非列字段，drizzle 虽忽略，但白名单更明确、防未知字段进 SQL。
+		const columns = new Set(Object.keys(setting));
+		// 整表保存（开关切换等带 title 等多字段）不许覆盖 SMTP 配置：
+		// 页面 setting 若是旧缓存，smtp 字段为空会把已保存中继冲掉。
+		// SMTP 只能由其专属表单（仅 smtp_* 字段）修改。
+		const keys = Object.keys(params);
+		const isSmtpOnly = keys.every(k => k.startsWith('smtp') || k === 'resendTokens');
+		const update = {};
+		for (const [k, v] of Object.entries(params)) {
+			if (!columns.has(k)) continue;
+			if (!isSmtpOnly && k.startsWith('smtp')) continue;
+			update[k] = v;
+		}
+		await orm(c).update(setting).set(update).returning().get();
 		await this.refresh(c);
 	},
 
@@ -252,6 +268,7 @@ const settingService = {
 		const token = await userContext.getToken(c);
 
 		return {
+			buildVersion: constant.BUILD_VERSION,
 			register: settingRow.register,
 			title: settingRow.title,
 			brandColor: '',

@@ -1706,6 +1706,12 @@ function change(e) {
   delete settingForm.s3SecretKey
   delete settingForm.tgBotToken
   delete settingForm.smtpPassword
+  delete settingForm.smtpStatus
+  delete settingForm.smtpHost
+  delete settingForm.smtpPort
+  delete settingForm.smtpTls
+  delete settingForm.smtpUsername
+  delete settingForm.smtpDomains
   delete settingForm.resendTokens
   editSetting(settingForm, false)
 }

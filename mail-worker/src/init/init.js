@@ -47,9 +47,9 @@ const dbInit = {
 			existing = new Set((results || []).map(row => row.name));
 		} catch (e) {
 			console.warn(`sql skip:${e.message}`);
-			return 0;
+			return -1;
 		}
-		if (existing.size === 0) return 0; // setting 表还不存在，等 intDB 建表（已含 smtp 列）
+		if (existing.size === 0) return -1; // setting 表还不存在，等 intDB 建表（已含 smtp 列）
 		let added = 0;
 		for (const [name, type] of Object.entries(columns)) {
 			if (existing.has(name)) continue;
