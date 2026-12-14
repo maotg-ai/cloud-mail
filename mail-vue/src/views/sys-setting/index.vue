@@ -1650,7 +1650,9 @@ function saveSmtpSetting() {
     smtpPassword: smtpForm.password,
     smtpDomains: smtpForm.domains.trim()
   }
-  editSetting(form)?.then(() => {
+  // refreshStatus=false：避免 editSetting 内的 getSettings 异步返回后
+  // 覆盖刚同步的本地值（查询若读到旧缓存会把回显冲成空/已关闭）。
+  editSetting(form, false)?.then(() => {
     const {smtpPassword, ...rest} = form
     Object.assign(setting.value, rest)
   })
