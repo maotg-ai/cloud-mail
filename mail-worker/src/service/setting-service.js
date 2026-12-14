@@ -12,9 +12,22 @@ import userContext from '../security/user-context';
 import domainUtils from '../utils/domain-uitls';
 import { dbInit } from '../init/init';
 
+// 每个 isolate 只补一次列；补过后后续查询不再打 PRAGMA。
+let smtpColumnsEnsured = false;
+
 const settingService = {
 
+	// 老库可能缺 smtp_* 列（见 init.ensureSmtpColumns 注释），
+	// 查询/保存前先幂等补列；真补了列说明 KV 缓存是缺列时期的旧值，需刷新。
+	async ensureSmtpColumns(c) {
+		if (smtpColumnsEnsured) return 0;
+		const added = await dbInit.ensureSmtpColumns(c);
+		smtpColumnsEnsured = true;
+		return added;
+	},
+
 	async refresh(c) {
+		await this.ensureSmtpColumns(c);
 		const settingRow = await orm(c).select().from(setting).get();
 		settingRow.resendTokens = JSON.parse(settingRow.resendTokens);
 		settingRow.r2Domain = '';
@@ -28,6 +41,12 @@ const settingService = {
 		const current = c.get?.('setting');
 		if (current?.version === constant.SETTING_VERSION) {
 			return current;
+		}
+
+		// 版本对上也可能缺列（refresh 盖过版本戳），先补列；
+		// 补了列就直读 DB 刷新 KV，不再用缺列时期的缓存值。
+		if (await this.ensureSmtpColumns(c) > 0) {
+			return this.refresh(c);
 		}
 
 		const setting = await c.env.kv.get(KvConst.SETTING, { type: 'json' });
@@ -126,6 +145,7 @@ const settingService = {
 	},
 
 	async set(c, params) {
+		await this.ensureSmtpColumns(c);
 		const settingData = await this.query(c);
 		let resendTokens = { ...settingData.resendTokens, ...params.resendTokens };
 		Object.keys(resendTokens).forEach(domain => {

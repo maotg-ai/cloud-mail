@@ -24,21 +24,46 @@ const dbInit = {
 
 	// SMTP 中继发信配置，全部幂等
 	async v3_9DB(c) {
-		for (const sql of [
-			`ALTER TABLE setting ADD COLUMN smtp_status INTEGER NOT NULL DEFAULT 1`,
-			`ALTER TABLE setting ADD COLUMN smtp_host TEXT NOT NULL DEFAULT ''`,
-			`ALTER TABLE setting ADD COLUMN smtp_port INTEGER NOT NULL DEFAULT 587`,
-			`ALTER TABLE setting ADD COLUMN smtp_tls TEXT NOT NULL DEFAULT ''`,
-			`ALTER TABLE setting ADD COLUMN smtp_username TEXT NOT NULL DEFAULT ''`,
-			`ALTER TABLE setting ADD COLUMN smtp_password TEXT NOT NULL DEFAULT ''`,
-			`ALTER TABLE setting ADD COLUMN smtp_domains TEXT NOT NULL DEFAULT ''`
-		]) {
+		await this.ensureSmtpColumns(c);
+	},
+
+	// 老库补 smtp_* 列：先查列是否存在，只补缺失的，返回补了几列。
+	// 不能只靠 SETTING_VERSION 触发迁移——refresh() 会直接把 KV 版本盖成
+	// 当前版本却不跑迁移，版本对上后 query() 再也不进 dbInit.init，
+	// 老库就永远缺列。故 setting 查询/保存路径每次 isolate 首次都走这里。
+	async ensureSmtpColumns(c) {
+		const columns = {
+			smtp_status: `INTEGER NOT NULL DEFAULT 1`,
+			smtp_host: `TEXT NOT NULL DEFAULT ''`,
+			smtp_port: `INTEGER NOT NULL DEFAULT 587`,
+			smtp_tls: `TEXT NOT NULL DEFAULT ''`,
+			smtp_username: `TEXT NOT NULL DEFAULT ''`,
+			smtp_password: `TEXT NOT NULL DEFAULT ''`,
+			smtp_domains: `TEXT NOT NULL DEFAULT ''`
+		};
+		let existing;
+		try {
+			const { results } = await c.env.db.prepare(`PRAGMA table_info(setting)`).all();
+			existing = new Set((results || []).map(row => row.name));
+		} catch (e) {
+			console.warn(`sql skip:${e.message}`);
+			return 0;
+		}
+		if (existing.size === 0) return 0; // setting 表还不存在，等 intDB 建表（已含 smtp 列）
+		let added = 0;
+		for (const [name, type] of Object.entries(columns)) {
+			if (existing.has(name)) continue;
 			try {
-				await c.env.db.prepare(sql).run();
+				await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN ${name} ${type}`).run();
+				added++;
 			} catch (e) {
-				console.warn(`sql skip:${e.message}`);
+				// 并发 isolate 同时补列会报 duplicate column，忽略
+				if (!/duplicate column/i.test(e.message || '')) {
+					console.warn(`sql skip:${e.message}`);
+				}
 			}
 		}
+		return added;
 	},
 
 	// 三级 Resend：user/tenant 各加 resend_token，全部幂等
