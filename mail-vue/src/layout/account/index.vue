@@ -151,6 +151,7 @@
           <el-radio-button value="list">{{ $t('batchModeList') }}</el-radio-button>
           <el-radio-button value="random">{{ $t('batchModeRandom') }}</el-radio-button>
         </el-radio-group>
+        <div class="batch-max-hint">{{ $t('batchMaxHint') }}</div>
         <template v-if="batchForm.mode === 'range'">
           <el-input v-model="batchForm.prefix" :placeholder="$t('batchPrefix')" autocomplete="off">
             <template #append><span>{{ batchForm.suffix }}</span></template>
@@ -173,7 +174,7 @@
           </el-input>
           <div class="batch-pad">
             <span>{{ $t('batchRandomCount') }}</span>
-            <el-input-number v-model="batchForm.count" :min="1" :max="500" size="small"/>
+            <el-input-number v-model="batchForm.count" :min="1" :max="100" size="small"/>
           </div>
           <div class="batch-pad">
             <span>{{ $t('batchRandomLength') }}</span>
@@ -800,6 +801,7 @@ path[fill="#ffdda1"] {
     gap: 12px;
 
     .batch-mode { align-self: center; }
+    .batch-max-hint { text-align: center; font-size: 12px; color: var(--secondary-text-color); }
     .batch-row { display: flex; align-items: center; gap: 8px; }
     .batch-row :deep(.el-input-number) { flex: 1; }
     .batch-sep { color: var(--secondary-text-color); }

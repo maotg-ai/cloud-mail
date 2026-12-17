@@ -110,7 +110,10 @@ const accountService = {
 	},
 
 	async batchAdd(c, params, userId) {
-		const MAX_BATCH = 500;
+		// 上限 100 按实际能跑定：Workers Free 每 invocation 50 次 D1 查询，
+		// 100 个 = 查重 2 片（每片 50）+ 插入 10 片（每片 10 行）+ 固定查询
+		// （设置/用户/角色/计数等），远低于 50；500 个光插入就 50 片必超。
+		const MAX_BATCH = 100;
 		const { addEmail, manyEmail, minEmailPrefix, emailPrefixFilter } = await settingService.query(c);
 		if (!(addEmail === settingConst.addEmail.OPEN && manyEmail === settingConst.manyEmail.OPEN)) {
 			throw new BizError(t('addAccountDisabled'));
