@@ -12,6 +12,7 @@ import turnstileService from './turnstile-service';
 import roleService from './role-service';
 import { t } from '../i18n/i18n';
 import verifyRecordService from './verify-record-service';
+import { randomPrefix } from '../utils/random-prefix';
 
 const accountService = {
 
@@ -115,10 +116,49 @@ const accountService = {
 			throw new BizError(t('addAccountDisabled'));
 		}
 
-		// 生成待添加邮箱列表：range=前缀+序号，list=多行前缀/完整地址
-		const emails = [];
+		// 生成待添加邮箱列表：range=前缀+序号，list=多行前缀/完整地址，random=随机生成
+		let emails = [];
 		const suffix = String(params.suffix || '').replace(/^@/, '').trim().toLowerCase();
-		if (params.mode === 'list') {
+		let randomOpts = null;
+		if (params.mode === 'random') {
+			const count = Number(params.count);
+			const length = params.length == null ? 8 : Number(params.length);
+			const charset = params.charset === 'letters' ? 'letters' : 'alnum';
+			const uppercase = params.uppercase === true;
+			const fixedPrefix = String(params.randomPrefix || '').trim();
+			if (!suffix || !Number.isInteger(count) || count < 1) {
+				throw new BizError('批量添加参数不正确：请填域名和生成数量');
+			}
+			if (count > MAX_BATCH) {
+				throw new BizError(`单次最多批量添加 ${MAX_BATCH} 个邮箱`);
+			}
+			if (!Number.isInteger(length) || length < 4 || length > 20) {
+				throw new BizError('随机长度请填 4–20');
+			}
+			if (fixedPrefix && !/^[A-Za-z0-9._-]+$/.test(fixedPrefix)) {
+				throw new BizError('固定前缀只能含字母、数字、点、下划线和横线');
+			}
+			if (fixedPrefix.length + length < minEmailPrefix) {
+				throw new BizError(`前缀至少 ${minEmailPrefix} 个字符，请加长随机长度或固定前缀`);
+			}
+			if (emailPrefixFilter.some(content => fixedPrefix.includes(content))) {
+				throw new BizError('固定前缀包含禁用词');
+			}
+			randomOpts = { count, length, charset, uppercase, fixedPrefix };
+			const genOne = () => `${fixedPrefix}${randomPrefix({ length, charset, uppercase })}@${suffix}`;
+			randomOpts.genOne = genOne;
+			const seenGen = new Set();
+			let guard = 0;
+			while (emails.length < count && guard++ < count * 50) {
+				const email = genOne();
+				const key = email.toLowerCase();
+				if (seenGen.has(key)) continue;
+				if (emailPrefixFilter.some(content => emailUtils.getName(email).includes(content))) continue;
+				seenGen.add(key);
+				emails.push(email);
+			}
+			if (emails.length < count) throw new BizError('随机生成冲突过多，请加长随机长度后重试');
+		} else if (params.mode === 'list') {
 			const lines = String(params.text || '').split(/[\r\n,;，；\s]+/).map(s => s.trim()).filter(Boolean);
 			for (const line of lines) {
 				emails.push(line.includes('@') ? line : (suffix ? `${line}@${suffix}` : line));
@@ -146,13 +186,46 @@ const accountService = {
 		const isAdmin = userRow.email === c.env.admin;
 
 		// 已存在的邮箱（含已删除）一次查出，避免逐个查询
-		const lowers = [...new Set(emails.map(e => e.toLowerCase()))];
 		const existing = new Map();
-		for (let i = 0; i < lowers.length; i += 50) {
-			const chunk = lowers.slice(i, i + 50);
-			const rows = await orm(c).select().from(account)
-				.where(inArray(sql`lower(${account.email})`, chunk)).all();
-			for (const row of rows) existing.set(row.email.toLowerCase(), row);
+		const queryExisting = async (list) => {
+			const lowers = [...new Set(list.map(e => e.toLowerCase()))]
+				.filter(key => !existing.has(key));
+			for (let i = 0; i < lowers.length; i += 50) {
+				const chunk = lowers.slice(i, i + 50);
+				const rows = await orm(c).select().from(account)
+					.where(inArray(sql`lower(${account.email})`, chunk)).all();
+				for (const row of rows) existing.set(row.email.toLowerCase(), row);
+			}
+		};
+		await queryExisting(emails);
+
+		// 随机模式：与库内已存在/已删除冲突的自动重生成补足，最多 10 轮
+		if (randomOpts) {
+			for (let round = 0; round < 10; round++) {
+				const inBatch = new Set(emails.map(e => e.toLowerCase()));
+				const conflictIdx = emails
+					.map((e, i) => existing.has(e.toLowerCase()) ? i : -1)
+					.filter(i => i >= 0);
+				if (conflictIdx.length === 0) break;
+				const replaced = [];
+				for (const idx of conflictIdx) {
+					let candidate = null;
+					for (let tries = 0; tries < 50 && !candidate; tries++) {
+						const email = randomOpts.genOne();
+						const key = email.toLowerCase();
+						if (inBatch.has(key) || existing.has(key)) continue;
+						if (emailPrefixFilter.some(content => emailUtils.getName(email).includes(content))) continue;
+						candidate = email;
+						inBatch.add(key);
+					}
+					if (candidate) {
+						emails[idx] = candidate;
+						replaced.push(candidate);
+					}
+				}
+				if (replaced.length === 0) break;
+				await queryExisting(replaced);
+			}
 		}
 
 		let remaining = Infinity;

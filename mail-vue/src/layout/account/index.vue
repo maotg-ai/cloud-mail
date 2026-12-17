@@ -149,6 +149,7 @@
         <el-radio-group v-model="batchForm.mode" class="batch-mode">
           <el-radio-button value="range">{{ $t('batchModeRange') }}</el-radio-button>
           <el-radio-button value="list">{{ $t('batchModeList') }}</el-radio-button>
+          <el-radio-button value="random">{{ $t('batchModeRandom') }}</el-radio-button>
         </el-radio-group>
         <template v-if="batchForm.mode === 'range'">
           <el-input v-model="batchForm.prefix" :placeholder="$t('batchPrefix')" autocomplete="off">
@@ -164,8 +165,32 @@
             <el-input-number v-model="batchForm.pad" :min="0" :max="10" size="small"/>
           </div>
         </template>
-        <el-input v-else v-model="batchForm.text" type="textarea" :rows="6"
+        <el-input v-else-if="batchForm.mode === 'list'" v-model="batchForm.text" type="textarea" :rows="6"
                   :placeholder="$t('batchListPlaceholder')" autocomplete="off"/>
+        <template v-else>
+          <el-input v-model="batchForm.randomPrefix" :placeholder="$t('batchRandomPrefix')" autocomplete="off">
+            <template #append><span>{{ $t('batchRandomPart') }}{{ batchForm.suffix }}</span></template>
+          </el-input>
+          <div class="batch-pad">
+            <span>{{ $t('batchRandomCount') }}</span>
+            <el-input-number v-model="batchForm.count" :min="1" :max="500" size="small"/>
+          </div>
+          <div class="batch-pad">
+            <span>{{ $t('batchRandomLength') }}</span>
+            <el-input-number v-model="batchForm.length" :min="4" :max="20" size="small"/>
+          </div>
+          <div class="batch-pad">
+            <span>{{ $t('batchRandomCharset') }}</span>
+            <el-radio-group v-model="batchForm.charset" size="small">
+              <el-radio-button value="letters">{{ $t('batchRandomLetters') }}</el-radio-button>
+              <el-radio-button value="alnum">{{ $t('batchRandomAlnum') }}</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div class="batch-pad">
+            <span>{{ $t('batchRandomUppercase') }}</span>
+            <el-switch v-model="batchForm.uppercase" size="small"/>
+          </div>
+        </template>
         <el-select v-model="batchForm.suffix" class="batch-suffix">
           <el-option v-for="item in domainList" :key="item" :label="item" :value="item"/>
         </el-select>
@@ -261,9 +286,22 @@ const batchForm = reactive({
   end: 10,
   pad: 3,
   text: '',
+  count: 10,
+  length: 8,
+  charset: 'alnum',
+  uppercase: false,
+  randomPrefix: '',
   suffix: settingStore.domainList[0]
 })
 const batchPreview = computed(() => {
+  if (batchForm.mode === 'random') {
+    const {count, length, charset, uppercase, randomPrefix, suffix} = batchForm
+    if (!count || count < 1 || !length) return {count: 0, example: ''}
+    const sample = (charset === 'letters'
+      ? (uppercase ? 'AbCdEfGhIjKlMnOpQrSt' : 'abcdefghijklmnopqrst')
+      : (uppercase ? 'Ab3dEf7hIj2lMn5pQr8t' : 'abc123def456ghi789jk')).slice(0, length)
+    return {count, example: `${randomPrefix || ''}${sample}${suffix}`}
+  }
   if (batchForm.mode === 'list') {
     const lines = batchForm.text.split(/[\r\n,;，；\s]+/).map(x => x.trim()).filter(Boolean)
     return {count: lines.length, example: lines[0] ? (lines[0].includes('@') ? lines[0] : lines[0] + batchForm.suffix) : ''}
