@@ -18,6 +18,11 @@ app.post('/account/add', async (c) => {
 	return c.json(result.ok(account));
 });
 
+app.post('/account/batchAdd', async (c) => {
+	const resultData = await accountService.batchAdd(c, await c.req.json(), userContext.getUserId(c));
+	return c.json(result.ok(resultData));
+});
+
 app.put('/account/setName', async (c) => {
 	await accountService.setName(c, await c.req.json(), userContext.getUserId(c));
 	return c.json(result.ok());

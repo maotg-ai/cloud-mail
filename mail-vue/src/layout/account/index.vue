@@ -15,6 +15,10 @@
         <Icon icon="ion:add" width="20" height="20"/>
         <span>{{ $t('addAccount') }}</span>
       </button>
+      <button class="batch-add-btn" type="button" @click="openBatch">
+        <Icon icon="ion:layers" width="18" height="18"/>
+        <span>{{ $t('batchAddAccount') }}</span>
+      </button>
     </div>
     <el-scrollbar class="scrollbar" ref="scrollbarRef">
       <div v-infinite-scroll="getAccountList" :infinite-scroll-distance="600" :infinite-scroll-immediate="false">
@@ -140,6 +144,46 @@
         <span style="font-size: 12px;color: #F56C6C" v-if="botJsError">{{ $t('verifyModuleFailed', {action: $t('add')}) }}</span>
       </div>
     </el-dialog>
+    <el-dialog v-model="showBatch" :title="$t('batchAddAccount')">
+      <div class="batch-box">
+        <el-radio-group v-model="batchForm.mode" class="batch-mode">
+          <el-radio-button value="range">{{ $t('batchModeRange') }}</el-radio-button>
+          <el-radio-button value="list">{{ $t('batchModeList') }}</el-radio-button>
+        </el-radio-group>
+        <template v-if="batchForm.mode === 'range'">
+          <el-input v-model="batchForm.prefix" :placeholder="$t('batchPrefix')" autocomplete="off">
+            <template #append><span>{{ batchForm.suffix }}</span></template>
+          </el-input>
+          <div class="batch-row">
+            <el-input-number v-model="batchForm.start" :min="0" :controls="false" :placeholder="$t('batchStart')"/>
+            <span class="batch-sep">—</span>
+            <el-input-number v-model="batchForm.end" :min="0" :controls="false" :placeholder="$t('batchEnd')"/>
+          </div>
+          <div class="batch-pad">
+            <span>{{ $t('batchPad') }}</span>
+            <el-input-number v-model="batchForm.pad" :min="0" :max="10" size="small"/>
+          </div>
+        </template>
+        <el-input v-else v-model="batchForm.text" type="textarea" :rows="6"
+                  :placeholder="$t('batchListPlaceholder')" autocomplete="off"/>
+        <el-select v-model="batchForm.suffix" class="batch-suffix">
+          <el-option v-for="item in domainList" :key="item" :label="item" :value="item"/>
+        </el-select>
+        <div class="batch-preview" v-if="batchPreview.count > 0">
+          {{ $t('batchPreview', {msg: batchPreview.count}) }}
+          <span v-if="batchPreview.example">（{{ $t('batchPreviewExample', {msg: batchPreview.example}) }}）</span>
+        </div>
+        <el-button class="btn batch-submit" type="primary" @click="submitBatch" :loading="batchLoading">
+          {{ $t('batchSubmit') }}
+        </el-button>
+        <div class="batch-result" v-if="batchResult">
+          <div class="batch-result-title">{{ $t('batchResult', {ok: batchResult.successCount, fail: batchResult.failedCount}) }}</div>
+          <div class="batch-failed" v-for="item in batchResult.failed" :key="item.email">
+            {{ item.email }} — {{ item.reason }}
+          </div>
+        </div>
+      </div>
+    </el-dialog>
     <el-dialog v-model="setNameShow" :title="$t('changeUserName')">
       <div class="container">
         <el-input v-model="accountName" type="text" :placeholder="$t('username')" autocomplete="off" @keyup.enter="setName">
@@ -157,6 +201,7 @@ import {computed, nextTick, reactive, ref, watch} from "vue";
 import {
   accountList,
   accountAdd,
+  accountBatchAdd,
   accountDelete,
   accountSetName,
   accountSetAllReceive,
@@ -206,6 +251,57 @@ const addForm = reactive({
   email: '',
   suffix: settingStore.domainList[0]
 })
+const showBatch = ref(false)
+const batchLoading = ref(false)
+const batchResult = ref(null)
+const batchForm = reactive({
+  mode: 'range',
+  prefix: '',
+  start: 1,
+  end: 10,
+  pad: 3,
+  text: '',
+  suffix: settingStore.domainList[0]
+})
+const batchPreview = computed(() => {
+  if (batchForm.mode === 'list') {
+    const lines = batchForm.text.split(/[\r\n,;，；\s]+/).map(x => x.trim()).filter(Boolean)
+    return {count: lines.length, example: lines[0] ? (lines[0].includes('@') ? lines[0] : lines[0] + batchForm.suffix) : ''}
+  }
+  const {prefix, start, end, pad, suffix} = batchForm
+  if (!prefix || start == null || end == null || end < start) return {count: 0, example: ''}
+  return {count: end - start + 1, example: `${prefix}${String(start).padStart(pad || 0, '0')}${suffix}`}
+})
+
+function openBatch() {
+  refreshWebsiteConfig()
+  batchForm.suffix = batchForm.suffix || settingStore.domainList[0]
+  batchResult.value = null
+  showBatch.value = true
+}
+
+function submitBatch() {
+  if (batchLoading.value) return
+  if (batchPreview.value.count === 0) {
+    ElMessage({message: t('batchInvalid'), type: 'error', plain: true})
+    return
+  }
+  batchLoading.value = true
+  accountBatchAdd({...batchForm}).then(res => {
+    batchResult.value = res
+    ElMessage({
+      message: t('batchResult', {ok: res.successCount, fail: res.failedCount}),
+      type: res.failedCount ? 'warning' : 'success',
+      plain: true
+    })
+    if (res.successCount > 0) {
+      refresh()
+      userStore.refreshUserInfo()
+    }
+  }).finally(() => {
+    batchLoading.value = false
+  })
+}
 let skeletonRows = 10
 const queryParams = {
   size: 30
@@ -637,9 +733,49 @@ path[fill="#ffdda1"] {
   .add-mailbox-bar {
     flex: none;
     padding: 12px 12px 4px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .batch-add-btn {
+    flex: none;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 14px;
+    border: 1.5px solid var(--brand-color);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--brand-color);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .12s;
+    &:hover { background: color-mix(in srgb, var(--brand-color) 10%, transparent); }
+    @media (max-width: 767px) { min-height: 50px; }
+  }
+
+  .batch-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .batch-mode { align-self: center; }
+    .batch-row { display: flex; align-items: center; gap: 8px; }
+    .batch-row :deep(.el-input-number) { flex: 1; }
+    .batch-sep { color: var(--secondary-text-color); }
+    .batch-pad { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--el-text-color-regular); }
+    .batch-suffix { width: 100%; }
+    .batch-preview { font-size: 13px; color: var(--brand-color); font-weight: 600; }
+    .batch-submit { margin-top: 0; }
+    .batch-result { font-size: 13px; }
+    .batch-result-title { font-weight: 700; margin-bottom: 6px; }
+    .batch-failed { color: #F56C6C; line-height: 1.7; word-break: break-all; }
   }
 
   .add-mailbox-btn {
+    flex: 1;
     width: 100%;
     min-height: 46px;
     display: flex;

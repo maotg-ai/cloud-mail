@@ -108,6 +108,94 @@ const accountService = {
 		return accountRow;
 	},
 
+	async batchAdd(c, params, userId) {
+		const MAX_BATCH = 500;
+		const { addEmail, manyEmail, minEmailPrefix, emailPrefixFilter } = await settingService.query(c);
+		if (!(addEmail === settingConst.addEmail.OPEN && manyEmail === settingConst.manyEmail.OPEN)) {
+			throw new BizError(t('addAccountDisabled'));
+		}
+
+		// 生成待添加邮箱列表：range=前缀+序号，list=多行前缀/完整地址
+		const emails = [];
+		const suffix = String(params.suffix || '').replace(/^@/, '').trim().toLowerCase();
+		if (params.mode === 'list') {
+			const lines = String(params.text || '').split(/[\r\n,;，；\s]+/).map(s => s.trim()).filter(Boolean);
+			for (const line of lines) {
+				emails.push(line.includes('@') ? line : (suffix ? `${line}@${suffix}` : line));
+			}
+		} else {
+			const prefix = String(params.prefix || '').trim();
+			const start = Number(params.start);
+			const end = Number(params.end);
+			const pad = Math.min(Math.max(Number(params.pad) || 0, 0), 10);
+			if (!prefix || !suffix || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) {
+				throw new BizError('批量添加参数不正确：请填前缀、域名和正确的序号范围');
+			}
+			if (end - start + 1 > MAX_BATCH) {
+				throw new BizError(`单次最多批量添加 ${MAX_BATCH} 个邮箱`);
+			}
+			for (let i = start; i <= end; i++) {
+				emails.push(`${prefix}${String(i).padStart(pad, '0')}@${suffix}`);
+			}
+		}
+		if (emails.length === 0) throw new BizError('没有要添加的邮箱');
+		if (emails.length > MAX_BATCH) throw new BizError(`单次最多批量添加 ${MAX_BATCH} 个邮箱`);
+
+		const userRow = await userService.selectById(c, userId);
+		const roleRow = await roleService.selectById(c, userRow.type);
+		const isAdmin = userRow.email === c.env.admin;
+
+		// 已存在的邮箱（含已删除）一次查出，避免逐个查询
+		const lowers = [...new Set(emails.map(e => e.toLowerCase()))];
+		const existing = new Map();
+		for (let i = 0; i < lowers.length; i += 50) {
+			const chunk = lowers.slice(i, i + 50);
+			const rows = await orm(c).select().from(account)
+				.where(inArray(sql`lower(${account.email})`, chunk)).all();
+			for (const row of rows) existing.set(row.email.toLowerCase(), row);
+		}
+
+		let remaining = Infinity;
+		if (!isAdmin && roleRow.accountCount > 0) {
+			remaining = roleRow.accountCount - await accountService.countUserAccount(c, userId);
+		}
+
+		const seen = new Set();
+		const toInsert = [];
+		const failed = [];
+		for (const raw of emails) {
+			const email = String(raw).trim();
+			const fail = reason => failed.push({ email, reason });
+			if (!verifyUtils.isEmail(email) || email.includes('+')) { fail('邮箱格式不正确'); continue; }
+			const domain = emailUtils.getDomain(email).toLowerCase();
+			if (!c.env.domain.includes(domain)) { fail('域名不存在'); continue; }
+			const name = emailUtils.getName(email);
+			if (name.length < minEmailPrefix) { fail(`前缀至少 ${minEmailPrefix} 个字符`); continue; }
+			if (emailPrefixFilter.some(content => name.includes(content))) { fail('前缀包含禁用词'); continue; }
+			const key = email.toLowerCase();
+			if (seen.has(key)) { fail('本次列表中重复'); continue; }
+			seen.add(key);
+			const existRow = existing.get(key);
+			if (existRow) { fail(existRow.isDel === isDel.DELETE ? '该邮箱已被删除，不能重新添加' : '邮箱已存在'); continue; }
+			if (!isAdmin && !roleService.hasAvailDomainPerm(roleRow.availDomain, email)) { fail('没有该域名的添加权限'); continue; }
+			if (toInsert.length >= remaining) { fail('已达账号可添加邮箱数量上限'); continue; }
+			toInsert.push({ email, userId, name });
+		}
+
+		// 分片插入，避开 D1 单语句变量数上限
+		for (let i = 0; i < toInsert.length; i += 30) {
+			await orm(c).insert(account).values(toInsert.slice(i, i + 30)).run();
+		}
+
+		return {
+			total: emails.length,
+			successCount: toInsert.length,
+			failedCount: failed.length,
+			failed,
+			created: toInsert.map(r => r.email)
+		};
+	},
+
 	selectByEmailIncludeDel(c, email) {
 		return orm(c).select().from(account).where(sql`${account.email} COLLATE NOCASE = ${email}`).get();
 	},
