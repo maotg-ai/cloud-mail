@@ -255,9 +255,11 @@ const accountService = {
 			toInsert.push({ email, userId, name });
 		}
 
-		// 分片插入，避开 D1 单语句变量数上限
-		for (let i = 0; i < toInsert.length; i += 30) {
-			await orm(c).insert(account).values(toInsert.slice(i, i + 30)).run();
+		// 分片插入：D1 单语句绑定参数上限 100，每行 7 个参数
+		// （email/name/status/user_id/all_receive/sort/is_del），
+		// 每片 10 行 = 70 个参数留余量；30 行 = 210 个会超限报错。
+		for (let i = 0; i < toInsert.length; i += 10) {
+			await orm(c).insert(account).values(toInsert.slice(i, i + 10)).run();
 		}
 
 		return {
