@@ -49,6 +49,7 @@ const zh = {
     fetchApiNoToken: '还没生成令牌：去系统设置「收件 API」生成，或在下面粘贴已有令牌。',
     fetchApiPasteToken: '粘贴管理员令牌',
     fetchApiUseToken: '使用此令牌',
+    fetchApiTokenInvalid: '令牌无效，请在系统设置重新生成',
     batchAddAccount: '批量添加',
     batchMaxHint: '单次最多添加 100 个邮箱',
     batchModeRange: '前缀+序号',

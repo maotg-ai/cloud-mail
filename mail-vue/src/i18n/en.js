@@ -49,6 +49,7 @@ const en = {
     fetchApiNoToken: 'No token yet: generate one in System Settings > Receive API, or paste an existing token below.',
     fetchApiPasteToken: 'Paste admin token',
     fetchApiUseToken: 'Use token',
+    fetchApiTokenInvalid: 'Invalid token. Please regenerate it in System Settings.',
     batchAddAccount: 'Batch add',
     batchMaxHint: 'Up to 100 mailboxes at a time',
     batchModeRange: 'Prefix + numbers',

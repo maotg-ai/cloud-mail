@@ -6,7 +6,7 @@ const constant = {
 	// Bump this number to invalidate every existing login token.
 	AUTH_GEN: 1,
 	SETTING_VERSION: 305,
-	BUILD_VERSION: '2026-12-20-account-group',
+	BUILD_VERSION: '2026-12-20-token-verify',
 	ATTACHMENT_PREFIX: 'attachments/',
 	BACKGROUND_PREFIX: 'static/background/',
 	ADMIN_ROLE: {

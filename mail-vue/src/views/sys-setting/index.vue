@@ -1915,6 +1915,11 @@ async function genReceiveApiToken() {
   receiveApiLoading.value = true
   try {
     const data = await genPublicToken(userStore.user.email, receiveApiPassword.value)
+    const verifyRes = await fetch(`${window.location.origin}/api/public/verifyToken`, {headers: {Authorization: data.token}}).then(r => r.json()).catch(() => null)
+    if (verifyRes?.code !== 200) {
+      ElMessage({message: t('fetchApiTokenInvalid'), type: 'error', plain: true})
+      return
+    }
     receiveApiToken.value = data.token
     sessionStorage.setItem('receiveApiToken', data.token)
     receiveApiShow.value = false

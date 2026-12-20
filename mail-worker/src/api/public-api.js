@@ -7,6 +7,10 @@ app.post('/public/genToken', async (c) => {
 	return c.json(result.ok(data));
 });
 
+app.get('/public/verifyToken', async (c) => {
+	return c.json(result.ok({ valid: true }));
+});
+
 app.get('/public/fetch', async (c) => {
 	const list = await publicService.fetch(c, c.req.query());
 	return c.json(result.ok(list));
