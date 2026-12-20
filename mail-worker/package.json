@@ -6,7 +6,8 @@
 		"dev": "wrangler dev --config wrangler-dev.toml",
 		"test": "wrangler deploy --config wrangler-test.toml",
 		"deploy": "wrangler deploy",
-		"start": "wrangler dev"
+		"start": "wrangler dev",
+		"build": "pnpm --prefix ../mail-vue install && pnpm --prefix ../mail-vue run build"
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.10.3",
