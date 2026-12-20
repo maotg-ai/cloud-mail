@@ -48,6 +48,7 @@ const requirePerms = [
 	'/setting/deleteBackground',
 	'/setting/set',
 	'/setting/query',
+	'/setting/receiveToken',
 	'/setting/setBlacklist',
 	'/user/delete',
 	'/user/setPwd',

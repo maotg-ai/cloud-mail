@@ -244,9 +244,7 @@
           <el-button class="btn" type="primary" @click="copyAccount(fetchApiLink)">{{ $t('groupExportCopy') }}</el-button>
         </template>
         <template v-else>
-          <div class="fetch-hint">{{ $t('fetchApiNoToken') }}</div>
-          <el-input v-model="pasteToken" type="text" :placeholder="$t('fetchApiPasteToken')" autocomplete="off"/>
-          <el-button class="btn" type="primary" @click="usePasteToken" :loading="tokenVerifying">{{ $t('fetchApiUseToken') }}</el-button>
+          <div class="fetch-hint">{{ tokenVerifying ? $t('fetchApiLoading') : $t('fetchApiAdminOnly') }}</div>
         </template>
       </div>
     </el-dialog>
@@ -262,9 +260,7 @@
           <el-radio value="email">{{ $t('groupExportEmailOnly') }}</el-radio>
           <el-radio value="link">{{ $t('groupExportWithApi') }}</el-radio>
         </el-radio-group>
-        <div class="fetch-hint" v-if="exportFormat === 'link' && !tokenVerified">{{ $t('fetchApiNoToken') }}</div>
-        <el-input v-if="exportFormat === 'link' && !tokenVerified" v-model="pasteToken" type="text" :placeholder="$t('fetchApiPasteToken')" autocomplete="off"/>
-        <el-button v-if="exportFormat === 'link' && !tokenVerified" type="primary" @click="usePasteToken" :loading="tokenVerifying">{{ $t('fetchApiUseToken') }}</el-button>
+        <div class="fetch-hint" v-if="exportFormat === 'link' && !tokenVerified">{{ tokenVerifying ? $t('fetchApiLoading') : $t('fetchApiAdminOnly') }}</div>
         <div class="batch-preview">{{ $t('groupExportCount', {msg: exportList.length}) }}</div>
         <el-input :model-value="exportText" readonly type="textarea" :rows="8"/>
         <div class="export-btns">
@@ -300,6 +296,7 @@ import {
   accountSetGroup
 } from "@/request/account.js";
 import {sleep} from "@/utils/time-utils.js"
+import {getReceiveToken} from "@/request/public.js";
 import {refreshWebsiteConfig} from "@/utils/website-config.js";
 import {isEmail} from "@/utils/verify-utils.js";
 import {useSettingStore} from "@/store/setting.js";
@@ -389,7 +386,6 @@ const setGroupLoading = ref(false)
 const groupNameInput = ref('')
 const fetchApiShow = ref(false)
 const fetchApiEmail = ref('')
-const pasteToken = ref('')
 const receiveToken = ref(sessionStorage.getItem('receiveApiToken') || '')
 const tokenVerified = ref(false)
 const tokenVerifying = ref(false)
@@ -447,21 +443,22 @@ async function verifyReceiveToken(token) {
 }
 
 async function ensureTokenVerified(showError = true) {
-  const token = sessionStorage.getItem('receiveApiToken') || receiveToken.value
-  if (!token) { tokenVerified.value = false; return false }
-  if (tokenVerified.value && token === receiveToken.value) return true
+  if (tokenVerified.value && receiveToken.value) return true
   tokenVerifying.value = true
   try {
-    const ok = await verifyReceiveToken(token)
-    tokenVerified.value = ok
-    if (ok) {
-      receiveToken.value = token
-    } else {
-      receiveToken.value = ''
-      sessionStorage.removeItem('receiveApiToken')
-      if (showError) ElMessage({message: t('fetchApiTokenInvalid'), type: 'error', plain: true})
+    const data = await getReceiveToken()
+    if (data?.token) {
+      receiveToken.value = data.token
+      tokenVerified.value = true
+      sessionStorage.setItem('receiveApiToken', data.token)
+      return true
     }
-    return ok
+    tokenVerified.value = false
+    return false
+  } catch {
+    tokenVerified.value = false
+    if (showError) ElMessage({message: t('fetchApiAdminOnly'), type: 'error', plain: true})
+    return false
   } finally { tokenVerifying.value = false }
 }
 
@@ -469,24 +466,6 @@ async function openFetchApi(item) {
   fetchApiEmail.value = item.email
   fetchApiShow.value = true
   await ensureTokenVerified()
-}
-
-async function usePasteToken() {
-  const token = pasteToken.value.trim()
-  if (!token || tokenVerifying.value) return
-  tokenVerifying.value = true
-  try {
-    const ok = await verifyReceiveToken(token)
-    if (!ok) {
-      tokenVerified.value = false
-      ElMessage({message: t('fetchApiTokenInvalid'), type: 'error', plain: true})
-      return
-    }
-    receiveToken.value = token
-    tokenVerified.value = true
-    sessionStorage.setItem('receiveApiToken', token)
-    pasteToken.value = ''
-  } finally { tokenVerifying.value = false }
 }
 
 const exportText = computed(() => exportList.value.map(row =>

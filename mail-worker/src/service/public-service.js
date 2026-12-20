@@ -184,6 +184,29 @@ const publicService = {
 
 	},
 
+	async assertAdmin(c, userId) {
+		const userRow = await userService.selectById(c, userId);
+		if (!userRow || userRow.email !== c.env.admin) {
+			throw new BizError(t('notAdmin'), 403);
+		}
+	},
+
+	async getOrCreateToken(c, userId) {
+		await this.assertAdmin(c, userId);
+		const existing = await c.env.kv.get(KvConst.PUBLIC_KEY);
+		if (existing) return {token: existing, created: false};
+		const uuid = uuidv4();
+		await c.env.kv.put(KvConst.PUBLIC_KEY, uuid);
+		return {token: uuid, created: true};
+	},
+
+	async resetToken(c, userId) {
+		await this.assertAdmin(c, userId);
+		const uuid = uuidv4();
+		await c.env.kv.put(KvConst.PUBLIC_KEY, uuid);
+		return {token: uuid, created: true};
+	},
+
 	async genToken(c, params) {
 
 		await this.verifyUser(c, params)

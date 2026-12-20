@@ -509,7 +509,7 @@
                 <div class="api-warn">{{ $t('receiveApiLinkWarn') }}</div>
               </div>
               <div class="api-warn">{{ $t('receiveApiWarn') }}</div>
-              <el-button type="primary" style="width: 100%; margin-top: 12px" @click="receiveApiShow = true">{{ $t('receiveApiGen') }}</el-button>
+              <el-button type="danger" plain style="width: 100%; margin-top: 12px" @click="receiveApiShow = true">{{ $t('receiveApiReset') }}</el-button>
             </div>
           </div>
         </div>
@@ -517,11 +517,11 @@
 
       <!-- Dialogs remain the same -->
 
-      <el-dialog v-model="receiveApiShow" :title="$t('receiveApiGen')" width="380" @closed="receiveApiPassword = ''">
+      <el-dialog v-model="receiveApiShow" :title="$t('receiveApiReset')" width="380" >
         <form @submit.prevent>
           <div class="api-warn" style="margin-bottom: 15px">{{ $t('receiveApiWarn') }}</div>
-          <el-input type="password" show-password :placeholder="$t('receiveApiAdminPassword')" v-model="receiveApiPassword" @keyup.enter="genReceiveApiToken"/>
-          <el-button type="primary" style="width: 100%; margin-top: 15px" :loading="receiveApiLoading" @click="genReceiveApiToken">{{ $t('receiveApiGen') }}</el-button>
+          
+          <el-button type="primary" style="width: 100%; margin-top: 15px" :loading="receiveApiLoading" @click="doResetReceiveToken">{{ $t('receiveApiReset') }}</el-button>
         </form>
       </el-dialog>
       <el-dialog v-model="editTitleShow" :title="$t('changeTitle')" width="340" @closed="editTitle = setting.title">
@@ -982,7 +982,7 @@ Authorization: &lt;secret&gt;</pre>
 <script setup>
 import {computed, defineOptions, nextTick, reactive, ref} from "vue";
 import {deleteBackground, setBackground, setBlackList, settingQuery, settingSet} from "@/request/setting.js";
-import {genPublicToken, accountAllList} from "@/request/public.js";
+import {getReceiveToken, resetReceiveToken, accountAllList} from "@/request/public.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useUiStore} from "@/store/ui.js";
 import {useUserStore} from "@/store/user.js";
@@ -1018,7 +1018,6 @@ const resendTokenFormShow = ref(false)
 const smtpSettingShow = ref(false)
 const receiveApiShow = ref(false)
 const receiveApiLoading = ref(false)
-const receiveApiPassword = ref('')
 const receiveApiToken = ref('')
 const batchAccounts = ref([])
 const batchChecked = reactive({})
@@ -1907,19 +1906,21 @@ async function loadBatchAccounts() {
   }
 }
 
-async function genReceiveApiToken() {
-  if (!receiveApiPassword.value) {
-    ElMessage({message: t('receiveApiPasswordRequired'), type: 'warning', plain: true})
-    return
-  }
+async function loadReceiveToken() {
+  try {
+    const data = await getReceiveToken()
+    if (data?.token) {
+      receiveApiToken.value = data.token
+      sessionStorage.setItem('receiveApiToken', data.token)
+      await loadBatchAccounts()
+    }
+  } catch { /* 非管理员不显示令牌 */ }
+}
+
+async function doResetReceiveToken() {
   receiveApiLoading.value = true
   try {
-    const data = await genPublicToken(userStore.user.email, receiveApiPassword.value)
-    const verifyRes = await fetch(`${window.location.origin}/api/public/verifyToken`, {headers: {Authorization: data.token}}).then(r => r.json()).catch(() => null)
-    if (verifyRes?.code !== 200) {
-      ElMessage({message: t('fetchApiTokenInvalid'), type: 'error', plain: true})
-      return
-    }
+    const data = await resetReceiveToken()
     receiveApiToken.value = data.token
     sessionStorage.setItem('receiveApiToken', data.token)
     receiveApiShow.value = false
@@ -1927,9 +1928,10 @@ async function genReceiveApiToken() {
     await loadBatchAccounts()
   } finally {
     receiveApiLoading.value = false
-    receiveApiPassword.value = ''
   }
 }
+
+loadReceiveToken()
 </script>
 
 <style scoped lang="scss">

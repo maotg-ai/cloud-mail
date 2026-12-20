@@ -2,6 +2,7 @@ import app from '../hono/hono';
 import result from '../model/result';
 import settingService from '../service/setting-service';
 import userContext from "../security/user-context";
+import publicService from '../service/public-service';
 
 app.put('/setting/set', async (c) => {
 	await settingService.set(c, await c.req.json());
@@ -33,3 +34,13 @@ app.put('/setting/setBlacklist', async (c) => {
 	return c.json(result.ok(setting));
 })
 
+
+app.get('/setting/receiveToken', async (c) => {
+	const data = await publicService.getOrCreateToken(c, userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
+app.post('/setting/receiveToken/reset', async (c) => {
+	const data = await publicService.resetToken(c, userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
