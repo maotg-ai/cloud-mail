@@ -19,7 +19,22 @@ const dbInit = {
 		await this.v3_7DB(c);
 		await this.v3_8DB(c);
 		await this.v3_9DB(c);
+		await this.ensureGroupColumn(c);
 		await userService.initAdmin(c);
+	},
+
+	// 邮箱分组：account.group_name，幂等补列
+	async ensureGroupColumn(c) {
+		try {
+			const { results } = await c.env.db.prepare(`PRAGMA table_info(account)`).all();
+			const existing = new Set((results || []).map(row => row.name));
+			if (existing.size === 0 || existing.has('group_name')) return 0;
+			await c.env.db.prepare(`ALTER TABLE account ADD COLUMN group_name TEXT NOT NULL DEFAULT ''`).run();
+			return 1;
+		} catch (e) {
+			if (!/duplicate column/i.test(e.message || '')) console.warn(`sql skip:${e.message}`);
+			return 0;
+		}
 	},
 
 	// SMTP 中继发信配置，全部幂等
@@ -438,7 +453,8 @@ const dbInit = {
 						latest_email_time DATETIME,
 						create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
 						user_id INTEGER NOT NULL,
-						is_del INTEGER DEFAULT 0 NOT NULL
+						is_del INTEGER DEFAULT 0 NOT NULL,
+						group_name TEXT NOT NULL DEFAULT ''
 					)
 				`),
 				c.env.db.prepare(`

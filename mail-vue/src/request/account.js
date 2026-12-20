@@ -1,11 +1,11 @@
 import http from '@/axios/index.js'
 
-export function accountList(accountId, size, lastSort) {
-    return http.get('/account/list', {params: {accountId, size, lastSort}});
+export function accountList(accountId, size, lastSort, groupName) {
+    return http.get('/account/list', {params: {accountId, size, lastSort, groupName}});
 }
 
-export function accountAdd(email,token) {
-    return http.post('/account/add', {email,token})
+export function accountAdd(email,token,groupName) {
+    return http.post('/account/add', {email,token,groupName})
 }
 
 export function accountSetName(accountId,name) {
@@ -25,4 +25,16 @@ export function accountSetAsTop(accountId) {
 }
 export function accountBatchAdd(data) {
     return http.post('/account/batchAdd', data)
+}
+
+export function accountGroups(all) {
+    return http.get('/account/groups', {params: {all: all ? 1 : 0}})
+}
+
+export function accountExportGroup(groupName, all) {
+    return http.get('/account/exportGroup', {params: {groupName, all: all ? 1 : 0}})
+}
+
+export function accountSetGroup(accountId, groupName) {
+    return http.put('/account/setGroup', {accountId, groupName})
 }

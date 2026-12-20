@@ -1916,6 +1916,7 @@ async function genReceiveApiToken() {
   try {
     const data = await genPublicToken(userStore.user.email, receiveApiPassword.value)
     receiveApiToken.value = data.token
+    sessionStorage.setItem('receiveApiToken', data.token)
     receiveApiShow.value = false
     ElMessage({message: t('receiveApiGenSuccess'), type: 'success', plain: true})
     await loadBatchAccounts()

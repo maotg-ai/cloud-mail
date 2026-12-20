@@ -14,13 +14,38 @@ import { t } from '../i18n/i18n';
 import verifyRecordService from './verify-record-service';
 import { randomPrefix } from '../utils/random-prefix';
 
+let groupColumnReady = false;
+
+function normalizeGroupName(value) {
+	const name = String(value ?? '').trim().slice(0, 50);
+	return name;
+}
+
 const accountService = {
 
+	// 老库补 group_name 列（幂等，每 isolate 只查一次）
+	async ensureGroupColumn(c) {
+		if (groupColumnReady) return;
+		try {
+			const { results } = await c.env.db.prepare(`PRAGMA table_info(account)`).all();
+			const existing = new Set((results || []).map(row => row.name));
+			if (existing.size > 0 && !existing.has('group_name')) {
+				await c.env.db.prepare(`ALTER TABLE account ADD COLUMN group_name TEXT NOT NULL DEFAULT ''`).run();
+			}
+			groupColumnReady = true;
+		} catch (e) {
+			if (/duplicate column/i.test(e.message || '')) groupColumnReady = true;
+		}
+	},
+
+
 	async add(c, params, userId) {
+		await this.ensureGroupColumn(c);
 
 		const { addEmailVerify , addEmail, manyEmail, addVerifyCount, minEmailPrefix, emailPrefixFilter } = await settingService.query(c);
 
 		let { email, token } = params;
+		const groupName = normalizeGroupName(params.groupName);
 
 
 		if (!(addEmail === settingConst.addEmail.OPEN && manyEmail === settingConst.manyEmail.OPEN)) {
@@ -98,7 +123,7 @@ const accountService = {
 		}
 
 
-		accountRow = await orm(c).insert(account).values({ email: email, userId: userId, name: emailUtils.getName(email) }).returning().get();
+		accountRow = await orm(c).insert(account).values({ email: email, userId: userId, name: emailUtils.getName(email), groupName }).returning().get();
 
 		if (addEmailVerify === settingConst.addEmailVerify.COUNT && !addVerifyOpen) {
 			const row = await verifyRecordService.increaseAddCount(c);
@@ -110,6 +135,8 @@ const accountService = {
 	},
 
 	async batchAdd(c, params, userId) {
+		await this.ensureGroupColumn(c);
+		const groupName = normalizeGroupName(params.groupName);
 		// 上限 100 按实际能跑定：Workers Free 每 invocation 50 次 D1 查询，
 		// 100 个 = 查重 2 片（每片 50）+ 插入 10 片（每片 10 行）+ 固定查询
 		// （设置/用户/角色/计数等），远低于 50；500 个光插入就 50 片必超。
@@ -255,12 +282,12 @@ const accountService = {
 			if (existRow) { fail(existRow.isDel === isDel.DELETE ? '该邮箱已被删除，不能重新添加' : '邮箱已存在'); continue; }
 			if (!isAdmin && !roleService.hasAvailDomainPerm(roleRow.availDomain, email)) { fail('没有该域名的添加权限'); continue; }
 			if (toInsert.length >= remaining) { fail('已达账号可添加邮箱数量上限'); continue; }
-			toInsert.push({ email, userId, name });
+			toInsert.push({ email, userId, name, groupName });
 		}
 
 		// 分片插入：D1 单语句绑定参数上限 100，每行 7 个参数
-		// （email/name/status/user_id/all_receive/sort/is_del），
-		// 每片 10 行 = 70 个参数留余量；30 行 = 210 个会超限报错。
+		// （email/name/status/user_id/all_receive/sort/is_del/group_name），
+		// 每片 10 行 = 80 个参数留余量；30 行 = 240 个会超限报错。
 		for (let i = 0; i < toInsert.length; i += 10) {
 			await orm(c).insert(account).values(toInsert.slice(i, i + 10)).run();
 		}
@@ -278,9 +305,9 @@ const accountService = {
 		return orm(c).select().from(account).where(sql`${account.email} COLLATE NOCASE = ${email}`).get();
 	},
 
-	list(c, params, userId) {
-
-		let { accountId, size, lastSort } = params;
+	async list(c, params, userId) {
+		await this.ensureGroupColumn(c);
+		let { accountId, size, lastSort, groupName } = params;
 
 		accountId = Number(accountId);
 		size = Number(size);
@@ -298,10 +325,14 @@ const accountService = {
 			lastSort = 9999999999;
 		}
 
+		const groupCond = groupName === undefined || groupName === null || groupName === '__all__'
+			? undefined
+			: eq(account.groupName, groupName === '__none__' ? '' : String(groupName));
 		return orm(c).select().from(account).where(
 			and(
 				eq(account.userId, userId),
 				eq(account.isDel, isDel.NORMAL),
+				groupCond,
 					or(
 						lt(account.sort, lastSort),
 						and(
@@ -399,12 +430,13 @@ const accountService = {
 	},
 
 	async allList(c, params) {
+		await this.ensureGroupColumn(c);
 		let num = Number(params.num);
 		let size = Number(params.size);
 		if (isNaN(num) || num < 1) num = 1;
 		if (isNaN(size) || size < 1) size = 500;
 		if (size > 500) size = 500;
-		const list = await orm(c).select({accountId: account.accountId, email: account.email})
+		const list = await orm(c).select({accountId: account.accountId, email: account.email, groupName: account.groupName})
 			.from(account).where(eq(account.isDel, isDel.NORMAL))
 			.orderBy(asc(account.accountId)).limit(size).offset((num - 1) * size);
 		const { total } = await orm(c).select({ total: count() }).from(account)
@@ -450,6 +482,54 @@ const accountService = {
 		}
 		await orm(c).update(account).set({ allReceive: accountConst.allReceive.CLOSE }).where(eq(account.userId, userId)).run();
 		await orm(c).update(account).set({ allReceive: accountRow.allReceive ? 0 : 1 }).where(eq(account.accountId, accountId)).run();
+	},
+
+	// 分组列表带数量：普通用户只看自己的；管理员传 all=1 看全部
+	async groups(c, params, userId) {
+		await this.ensureGroupColumn(c);
+		const userRow = await userService.selectById(c, userId);
+		const isAdmin = userRow.email === c.env.admin;
+		const scopeAll = isAdmin && String(params.all) === '1';
+		const rows = await orm(c).select({ groupName: account.groupName, count: count() })
+			.from(account)
+			.where(and(eq(account.isDel, isDel.NORMAL), scopeAll ? undefined : eq(account.userId, userId)))
+			.groupBy(account.groupName)
+			.orderBy(asc(account.groupName))
+			.all();
+		return { list: rows, isAdmin };
+	},
+
+	// 按分组导出邮箱号：一行一个。groupName 传 __all__ 全部、__none__ 未分组
+	async exportGroup(c, params, userId) {
+		await this.ensureGroupColumn(c);
+		const userRow = await userService.selectById(c, userId);
+		const isAdmin = userRow.email === c.env.admin;
+		const scopeAll = isAdmin && String(params.all) === '1';
+		const groupName = params.groupName;
+		const groupCond = groupName === undefined || groupName === null || groupName === '__all__'
+			? undefined
+			: eq(account.groupName, groupName === '__none__' ? '' : String(groupName));
+		const rows = await orm(c).select({ email: account.email, groupName: account.groupName })
+			.from(account)
+			.where(and(eq(account.isDel, isDel.NORMAL), scopeAll ? undefined : eq(account.userId, userId), groupCond))
+			.orderBy(asc(account.accountId))
+			.limit(5000)
+			.all();
+		return { list: rows, total: rows.length };
+	},
+
+	// 改单个邮箱分组（只能改自己的；管理员可改全部）
+	async setGroup(c, params, userId) {
+		await this.ensureGroupColumn(c);
+		const { accountId } = params;
+		const groupName = normalizeGroupName(params.groupName);
+		const userRow = await userService.selectById(c, userId);
+		const isAdmin = userRow.email === c.env.admin;
+		const cond = isAdmin
+			? and(eq(account.accountId, accountId), eq(account.isDel, isDel.NORMAL))
+			: and(eq(account.accountId, accountId), eq(account.userId, userId), eq(account.isDel, isDel.NORMAL));
+		await orm(c).update(account).set({ groupName }).where(cond).run();
+		return { groupName };
 	},
 
 	async setAsTop(c, params, userId) {

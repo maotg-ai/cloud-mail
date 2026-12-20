@@ -42,3 +42,18 @@ app.put('/account/setAsTop', async (c) => {
 	await accountService.setAsTop(c, await c.req.json(), userContext.getUserId(c));
 	return c.json(result.ok());
 });
+
+app.get('/account/groups', async (c) => {
+	const data = await accountService.groups(c, c.req.query(), userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
+app.get('/account/exportGroup', async (c) => {
+	const data = await accountService.exportGroup(c, c.req.query(), userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
+app.put('/account/setGroup', async (c) => {
+	const data = await accountService.setGroup(c, await c.req.json(), userContext.getUserId(c));
+	return c.json(result.ok(data));
+});

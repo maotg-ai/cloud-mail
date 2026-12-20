@@ -20,6 +20,17 @@
         <span>{{ $t('batchAddAccount') }}</span>
       </button>
     </div>
+    <div class="group-bar">
+      <el-select v-model="groupFilter" class="group-select" :placeholder="$t('groupFilter')" @change="changeGroupFilter">
+        <el-option :label="$t('groupAll')" value="__all__"/>
+        <el-option :label="`${$t('groupNone')} (${groupCountOf('')})`" value="__none__"/>
+        <el-option v-for="g in namedGroups" :key="g.groupName" :label="`${g.groupName} (${g.count})`" :value="g.groupName"/>
+      </el-select>
+      <button class="group-export-btn" type="button" @click="openExport">
+        <Icon icon="ion:download-outline" width="16" height="16"/>
+        <span>{{ $t('groupExport') }}</span>
+      </button>
+    </div>
     <el-scrollbar class="scrollbar" ref="scrollbarRef">
       <div v-infinite-scroll="getAccountList" :infinite-scroll-distance="600" :infinite-scroll-immediate="false">
         <el-card class="item" :class="itemBg(item.accountId)" v-for="(item, index) in accounts" :key="item.accountId"
@@ -29,6 +40,7 @@
             <div class="account-meta">
               <div class="account">{{ item.email }}</div>
               <div class="account-name" v-if="item.name && item.name !== item.email.split('@')[0]">{{ item.name }}</div>
+              <span class="group-tag" v-if="item.groupName">{{ item.groupName }}</span>
             </div>
             <span class="current-badge" v-if="accountStore.currentAccountId === item.accountId">{{ $t('currentAccount') }}</span>
           </div>
@@ -46,6 +58,8 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item v-if="hasPerm('email:send')" @click="openSetName(item)">{{ $t('rename') }}</el-dropdown-item>
+                    <el-dropdown-item @click="openSetGroup(item)">{{ $t('groupSet') }}</el-dropdown-item>
+                    <el-dropdown-item @click="openFetchApi(item)">{{ $t('fetchApi') }}</el-dropdown-item>
                     <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId" @click="setAsTop(item, index)">{{ $t('pin') }}</el-dropdown-item>
                     <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId && hasPerm('account:delete')"
                                       @click="remove(item)">{{ $t('delete') }}
@@ -128,6 +142,7 @@
             </div>
           </template>
         </el-input>
+        <el-input v-model="addForm.groupName" class="group-input" type="text" :placeholder="$t('groupOptional')" autocomplete="off"/>
         <el-button class="btn" type="primary" @click="submit" :loading="addLoading"
         >{{ $t('add') }}
         </el-button>
@@ -192,6 +207,7 @@
             <el-switch v-model="batchForm.uppercase" size="small"/>
           </div>
         </template>
+        <el-input v-model="batchForm.groupName" :placeholder="$t('groupOptional')" autocomplete="off"/>
         <el-select v-model="batchForm.suffix" class="batch-suffix">
           <el-option v-for="item in domainList" :key="item" :label="item" :value="item"/>
         </el-select>
@@ -207,6 +223,53 @@
           <div class="batch-failed" v-for="item in batchResult.failed" :key="item.email">
             {{ item.email }} — {{ item.reason }}
           </div>
+        </div>
+      </div>
+    </el-dialog>
+    <el-dialog v-model="setGroupShow" :title="$t('groupSet')">
+      <div class="container">
+        <el-input v-model="groupNameInput" type="text" :placeholder="$t('groupSetPlaceholder')" autocomplete="off" @keyup.enter="submitSetGroup" list="group-suggestions"/>
+        <datalist id="group-suggestions">
+          <option v-for="g in namedGroups" :key="g.groupName" :value="g.groupName"/>
+        </datalist>
+        <el-button class="btn" type="primary" @click="submitSetGroup" :loading="setGroupLoading">{{ $t('save') }}</el-button>
+      </div>
+    </el-dialog>
+    <el-dialog v-model="fetchApiShow" :title="$t('fetchApiTitle')">
+      <div class="container">
+        <div class="fetch-email">{{ fetchApiEmail }}</div>
+        <template v-if="receiveToken">
+          <div class="fetch-label">{{ $t('fetchApiLink') }}</div>
+          <el-input :model-value="fetchApiLink" readonly type="textarea" :rows="3"/>
+          <el-button class="btn" type="primary" @click="copyAccount(fetchApiLink)">{{ $t('groupExportCopy') }}</el-button>
+        </template>
+        <template v-else>
+          <div class="fetch-hint">{{ $t('fetchApiNoToken') }}</div>
+          <el-input v-model="pasteToken" type="text" :placeholder="$t('fetchApiPasteToken')" autocomplete="off"/>
+          <el-button class="btn" type="primary" @click="usePasteToken">{{ $t('fetchApiUseToken') }}</el-button>
+        </template>
+      </div>
+    </el-dialog>
+    <el-dialog v-model="exportShow" :title="$t('groupExportTitle')">
+      <div class="batch-box">
+        <el-select v-model="exportGroup" class="batch-suffix" @change="loadExportList">
+          <el-option :label="$t('groupAll')" value="__all__"/>
+          <el-option :label="`${$t('groupNone')} (${groupCountOf('')})`" value="__none__"/>
+          <el-option v-for="g in namedGroups" :key="g.groupName" :label="`${g.groupName} (${g.count})`" :value="g.groupName"/>
+        </el-select>
+        <el-checkbox v-if="isAdminUser" v-model="exportAllUsers" @change="loadExportList">{{ $t('groupExportAllUsers') }}</el-checkbox>
+        <el-radio-group v-model="exportFormat">
+          <el-radio value="email">{{ $t('groupExportEmailOnly') }}</el-radio>
+          <el-radio value="link">{{ $t('groupExportWithApi') }}</el-radio>
+        </el-radio-group>
+        <div class="fetch-hint" v-if="exportFormat === 'link' && !receiveToken">{{ $t('fetchApiNoToken') }}</div>
+        <el-input v-if="exportFormat === 'link' && !receiveToken" v-model="pasteToken" type="text" :placeholder="$t('fetchApiPasteToken')" autocomplete="off"/>
+        <el-button v-if="exportFormat === 'link' && !receiveToken" type="primary" @click="usePasteToken">{{ $t('fetchApiUseToken') }}</el-button>
+        <div class="batch-preview">{{ $t('groupExportCount', {msg: exportList.length}) }}</div>
+        <el-input :model-value="exportText" readonly type="textarea" :rows="8"/>
+        <div class="export-btns">
+          <el-button type="primary" @click="copyAccount(exportText)">{{ $t('groupExportCopy') }}</el-button>
+          <el-button @click="downloadExport">{{ $t('groupExportDownload') }}</el-button>
         </div>
       </div>
     </el-dialog>
@@ -231,7 +294,10 @@ import {
   accountDelete,
   accountSetName,
   accountSetAllReceive,
-  accountSetAsTop
+  accountSetAsTop,
+  accountGroups,
+  accountExportGroup,
+  accountSetGroup
 } from "@/request/account.js";
 import {sleep} from "@/utils/time-utils.js"
 import {refreshWebsiteConfig} from "@/utils/website-config.js";
@@ -275,6 +341,7 @@ const turnstileContainerKey = ref(0)
 let first = true
 const addForm = reactive({
   email: '',
+  groupName: '',
   suffix: settingStore.domainList[0]
 })
 const showBatch = ref(false)
@@ -292,6 +359,7 @@ const batchForm = reactive({
   charset: 'alnum',
   uppercase: false,
   randomPrefix: '',
+  groupName: '',
   suffix: settingStore.domainList[0]
 })
 const batchPreview = computed(() => {
@@ -311,6 +379,104 @@ const batchPreview = computed(() => {
   if (!prefix || start == null || end == null || end < start) return {count: 0, example: ''}
   return {count: end - start + 1, example: `${prefix}${String(start).padStart(pad || 0, '0')}${suffix}`}
 })
+
+const groups = ref([])
+const isAdminUser = ref(false)
+const groupFilter = ref('__all__')
+const namedGroups = computed(() => groups.value.filter(g => g.groupName))
+const setGroupShow = ref(false)
+const setGroupLoading = ref(false)
+const groupNameInput = ref('')
+const fetchApiShow = ref(false)
+const fetchApiEmail = ref('')
+const pasteToken = ref('')
+const receiveToken = ref(sessionStorage.getItem('receiveApiToken') || '')
+const exportShow = ref(false)
+const exportGroup = ref('__all__')
+const exportFormat = ref('email')
+const exportAllUsers = ref(false)
+const exportList = ref([])
+
+function groupCountOf(name) {
+  return groups.value.find(g => (g.groupName || '') === name)?.count || 0
+}
+
+function loadGroups() {
+  accountGroups(false).then(res => {
+    groups.value = res.list || []
+    isAdminUser.value = !!res.isAdmin
+  }).catch(() => {})
+}
+
+function changeGroupFilter() {
+  refresh()
+}
+
+function openSetGroup(item) {
+  account = item
+  groupNameInput.value = item.groupName || ''
+  setGroupShow.value = true
+}
+
+function submitSetGroup() {
+  if (setGroupLoading.value || !account) return
+  setGroupLoading.value = true
+  accountSetGroup(account.accountId, groupNameInput.value.trim()).then(res => {
+    account.groupName = res.groupName
+    setGroupShow.value = false
+    loadGroups()
+    ElMessage({message: t('saveSuccessMsg'), type: 'success', plain: true})
+  }).finally(() => { setGroupLoading.value = false })
+}
+
+function fetchLink(email) {
+  return `${window.location.origin}/api/public/fetch?token=${encodeURIComponent(receiveToken.value)}&toEmail=${encodeURIComponent(email)}`
+}
+
+const fetchApiLink = computed(() => fetchApiEmail.value && receiveToken.value ? fetchLink(fetchApiEmail.value) : '')
+
+function openFetchApi(item) {
+  fetchApiEmail.value = item.email
+  receiveToken.value = sessionStorage.getItem('receiveApiToken') || receiveToken.value
+  fetchApiShow.value = true
+}
+
+function usePasteToken() {
+  const token = pasteToken.value.trim()
+  if (!token) return
+  receiveToken.value = token
+  sessionStorage.setItem('receiveApiToken', token)
+  pasteToken.value = ''
+}
+
+const exportText = computed(() => exportList.value.map(row =>
+  exportFormat.value === 'link' && receiveToken.value ? `${row.email}----${fetchLink(row.email)}` : row.email
+).join('\n'))
+
+function loadExportList() {
+  accountExportGroup(exportGroup.value, exportAllUsers.value).then(res => {
+    exportList.value = res.list || []
+  }).catch(() => { exportList.value = [] })
+}
+
+function openExport() {
+  exportGroup.value = groupFilter.value
+  receiveToken.value = sessionStorage.getItem('receiveApiToken') || receiveToken.value
+  exportShow.value = true
+  loadGroups()
+  loadExportList()
+}
+
+function downloadExport() {
+  const name = exportGroup.value === '__all__' ? 'all' : exportGroup.value === '__none__' ? 'ungrouped' : exportGroup.value
+  const blob = new Blob([exportText.value], {type: 'text/plain;charset=utf-8'})
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `mailboxes-${name}.txt`
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 function openBatch() {
   refreshWebsiteConfig()
@@ -334,6 +500,7 @@ function submitBatch() {
       plain: true
     })
     if (res.successCount > 0) {
+      loadGroups()
       refresh()
       userStore.refreshUserInfo()
     }
@@ -350,6 +517,7 @@ const mySelect = ref()
 
 if (hasPerm('account:query')) {
   getAccountList()
+  loadGroups()
 }
 
 watch(() => accountStore.changeUserAccountName, () => {
@@ -475,7 +643,7 @@ function setAllReceive(account) {
 
 
 function showNullSetting(item) {
-  return !hasPerm('email:send') && !(item.accountId !== userStore.user.account.accountId && hasPerm('account:delete'))
+  return false
 }
 
 function avatarText(email) {
@@ -504,6 +672,7 @@ function remove(account) {
     accountDelete(account.accountId).then(() => {
       const index = accounts.findIndex(item => item.accountId === account.accountId);
       accounts.splice(index, 1);
+      loadGroups()
       if (accounts.length < queryParams.size) {
         getAccountList()
       }
@@ -592,7 +761,7 @@ function getAccountList() {
   const accountId = accounts.length > 0 ? accounts.at(-1).accountId : 0;
   const lastSort = accounts.length > 0 ? accounts.at(-1).sort : null;
 
-  accountList(accountId, queryParams.size, lastSort).then(async list => {
+  accountList(accountId, queryParams.size, lastSort, groupFilter.value).then(async list => {
 
     let end = Date.now();
     let duration = end - start;
@@ -680,9 +849,10 @@ function submit() {
   }
 
   addLoading.value = true
-  accountAdd(addForm.email + addForm.suffix, verifyToken).then(account => {
+  accountAdd(addForm.email + addForm.suffix, verifyToken, addForm.groupName.trim()).then(account => {
     addLoading.value = false
     addForm.email = ''
+    loadGroups()
     accounts.push(account)
     verifyToken = ''
     settingStore.settings.addVerifyOpen = account.addVerifyOpen
@@ -849,6 +1019,46 @@ path[fill="#ffdda1"] {
     padding: 0 28px;
     margin: 0 auto;
   }
+
+  .group-bar {
+    flex: none;
+    padding: 8px 12px 2px;
+    display: flex;
+    gap: 8px;
+    .group-select { flex: 1; min-width: 0; }
+    .group-export-btn {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 12px;
+      border: 1.5px solid var(--brand-color);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--brand-color);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      &:hover { background: color-mix(in srgb, var(--brand-color) 10%, transparent); }
+    }
+  }
+
+  .group-tag {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--brand-color);
+    background: color-mix(in srgb, var(--brand-color) 12%, transparent);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .group-input { margin-top: 12px; }
+  .fetch-email { font-weight: 700; margin-bottom: 10px; word-break: break-all; }
+  .fetch-label { font-size: 13px; color: var(--el-text-color-regular); margin-bottom: 6px; }
+  .fetch-hint { font-size: 13px; color: #E6A23C; line-height: 1.6; margin-bottom: 10px; }
+  .export-btns { display: flex; gap: 8px; }
 
   .scrollbar {
     width: 100%;
