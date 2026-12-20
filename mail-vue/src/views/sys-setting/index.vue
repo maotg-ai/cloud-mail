@@ -1860,11 +1860,11 @@ async function copyText(text) {
   }
 }
 
-function batchLine(email) {
-  return `${email}----${window.location.origin}/api/public/fetch?token=${receiveApiToken.value}&toEmail=${encodeURIComponent(email)}&size=1`
+function batchLine(a) {
+  return `${a.email}----${window.location.origin}/api/public/fetch?token=${encodeURIComponent(a.fetchToken || '')}&toEmail=${encodeURIComponent(a.email)}&size=1`
 }
 function batchLines(list) {
-  return list.map(a => batchLine(a.email)).join('\n')
+  return list.map(a => batchLine(a)).join('\n')
 }
 function batchSelectAll() {
   batchAccounts.value.forEach(a => batchChecked[a.email] = true)

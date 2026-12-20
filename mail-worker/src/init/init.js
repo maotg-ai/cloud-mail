@@ -20,6 +20,7 @@ const dbInit = {
 		await this.v3_8DB(c);
 		await this.v3_9DB(c);
 		await this.ensureGroupColumn(c);
+		await this.ensureFetchTokenColumn(c);
 		await userService.initAdmin(c);
 	},
 
@@ -30,6 +31,20 @@ const dbInit = {
 			const existing = new Set((results || []).map(row => row.name));
 			if (existing.size === 0 || existing.has('group_name')) return 0;
 			await c.env.db.prepare(`ALTER TABLE account ADD COLUMN group_name TEXT NOT NULL DEFAULT ''`).run();
+			return 1;
+		} catch (e) {
+			if (!/duplicate column/i.test(e.message || '')) console.warn(`sql skip:${e.message}`);
+			return 0;
+		}
+	},
+
+	// 一邮箱一令牌：account.fetch_token，幂等补列
+	async ensureFetchTokenColumn(c) {
+		try {
+			const { results } = await c.env.db.prepare(`PRAGMA table_info(account)`).all();
+			const existing = new Set((results || []).map(row => row.name));
+			if (existing.size === 0 || existing.has('fetch_token')) return 0;
+			await c.env.db.prepare(`ALTER TABLE account ADD COLUMN fetch_token TEXT NOT NULL DEFAULT ''`).run();
 			return 1;
 		} catch (e) {
 			if (!/duplicate column/i.test(e.message || '')) console.warn(`sql skip:${e.message}`);
@@ -454,7 +469,8 @@ const dbInit = {
 						create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
 						user_id INTEGER NOT NULL,
 						is_del INTEGER DEFAULT 0 NOT NULL,
-						group_name TEXT NOT NULL DEFAULT ''
+						group_name TEXT NOT NULL DEFAULT '',
+						fetch_token TEXT NOT NULL DEFAULT ''
 					)
 				`),
 				c.env.db.prepare(`

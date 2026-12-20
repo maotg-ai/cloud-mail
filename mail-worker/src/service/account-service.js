@@ -13,6 +13,7 @@ import roleService from './role-service';
 import { t } from '../i18n/i18n';
 import verifyRecordService from './verify-record-service';
 import { randomPrefix } from '../utils/random-prefix';
+import { v4 as uuidv4 } from 'uuid';
 
 let groupColumnReady = false;
 
@@ -31,6 +32,9 @@ const accountService = {
 			const existing = new Set((results || []).map(row => row.name));
 			if (existing.size > 0 && !existing.has('group_name')) {
 				await c.env.db.prepare(`ALTER TABLE account ADD COLUMN group_name TEXT NOT NULL DEFAULT ''`).run();
+			}
+			if (existing.size > 0 && !existing.has('fetch_token')) {
+				await c.env.db.prepare(`ALTER TABLE account ADD COLUMN fetch_token TEXT NOT NULL DEFAULT ''`).run();
 			}
 			groupColumnReady = true;
 		} catch (e) {
@@ -436,9 +440,10 @@ const accountService = {
 		if (isNaN(num) || num < 1) num = 1;
 		if (isNaN(size) || size < 1) size = 500;
 		if (size > 500) size = 500;
-		const list = await orm(c).select({accountId: account.accountId, email: account.email, groupName: account.groupName})
+		const list = await orm(c).select({accountId: account.accountId, email: account.email, groupName: account.groupName, fetchToken: account.fetchToken})
 			.from(account).where(eq(account.isDel, isDel.NORMAL))
 			.orderBy(asc(account.accountId)).limit(size).offset((num - 1) * size);
+		await this.fillFetchTokens(c, list);
 		const { total } = await orm(c).select({ total: count() }).from(account)
 			.where(eq(account.isDel, isDel.NORMAL)).get();
 		return { list, total };
@@ -509,12 +514,13 @@ const accountService = {
 		const groupCond = groupName === undefined || groupName === null || groupName === '__all__'
 			? undefined
 			: eq(account.groupName, groupName === '__none__' ? '' : String(groupName));
-		const rows = await orm(c).select({ email: account.email, groupName: account.groupName })
+		const rows = await orm(c).select({ accountId: account.accountId, email: account.email, groupName: account.groupName, fetchToken: account.fetchToken })
 			.from(account)
 			.where(and(eq(account.isDel, isDel.NORMAL), scopeAll ? undefined : eq(account.userId, userId), groupCond))
 			.orderBy(asc(account.accountId))
 			.limit(5000)
 			.all();
+		await this.fillFetchTokens(c, rows);
 		return { list: rows, total: rows.length };
 	},
 
@@ -530,6 +536,34 @@ const accountService = {
 			: and(eq(account.accountId, accountId), eq(account.userId, userId), eq(account.isDel, isDel.NORMAL));
 		await orm(c).update(account).set({ groupName }).where(cond).run();
 		return { groupName };
+	},
+
+	// 批量补齐缺失的单邮箱令牌：每片 30 条语句走 db.batch，避免 D1 参数上限
+	async fillFetchTokens(c, rows) {
+		const missing = rows.filter(r => !r.fetchToken);
+		for (let i = 0; i < missing.length; i += 30) {
+			const chunk = missing.slice(i, i + 30);
+			chunk.forEach(r => { r.fetchToken = uuidv4(); });
+			await c.env.db.batch(chunk.map(r =>
+				c.env.db.prepare(`UPDATE account SET fetch_token = ? WHERE account_id = ? AND (fetch_token IS NULL OR fetch_token = '')`).bind(r.fetchToken, r.accountId)));
+		}
+	},
+
+	// 单邮箱取件令牌：已有直接返回，没有生成存库。管理员或邮箱本人可用
+	async fetchToken(c, params, userId, reset = false) {
+		await this.ensureGroupColumn(c);
+		const accountId = Number(params.accountId);
+		const row = await orm(c).select().from(account)
+			.where(and(eq(account.accountId, accountId), eq(account.isDel, isDel.NORMAL))).get();
+		if (!row) throw new BizError(t('notExistUser'));
+		const userRow = await userService.selectById(c, userId);
+		if (row.userId !== userId && userRow.email !== c.env.admin) throw new BizError(t('unauthorized'), 403);
+		let token = row.fetchToken;
+		if (reset || !token) {
+			token = uuidv4();
+			await orm(c).update(account).set({ fetchToken: token }).where(eq(account.accountId, accountId)).run();
+		}
+		return { email: row.email, token };
 	},
 
 	async setAsTop(c, params, userId) {

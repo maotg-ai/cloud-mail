@@ -57,3 +57,13 @@ app.put('/account/setGroup', async (c) => {
 	const data = await accountService.setGroup(c, await c.req.json(), userContext.getUserId(c));
 	return c.json(result.ok(data));
 });
+
+app.get('/account/fetchToken', async (c) => {
+	const data = await accountService.fetchToken(c, c.req.query(), userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
+app.post('/account/fetchToken/reset', async (c) => {
+	const data = await accountService.fetchToken(c, await c.req.json(), userContext.getUserId(c), true);
+	return c.json(result.ok(data));
+});

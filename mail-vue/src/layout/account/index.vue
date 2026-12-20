@@ -60,6 +60,7 @@
                     <el-dropdown-item v-if="hasPerm('email:send')" @click="openSetName(item)">{{ $t('rename') }}</el-dropdown-item>
                     <el-dropdown-item @click="openSetGroup(item)">{{ $t('groupSet') }}</el-dropdown-item>
                     <el-dropdown-item @click="openFetchApi(item)">{{ $t('fetchApi') }}</el-dropdown-item>
+                    <el-dropdown-item @click="resetFetchApi(item)">{{ $t('fetchApiReset') }}</el-dropdown-item>
                     <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId" @click="setAsTop(item, index)">{{ $t('pin') }}</el-dropdown-item>
                     <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId && hasPerm('account:delete')"
                                       @click="remove(item)">{{ $t('delete') }}
@@ -238,13 +239,14 @@
     <el-dialog v-model="fetchApiShow" :title="$t('fetchApiTitle')">
       <div class="container">
         <div class="fetch-email">{{ fetchApiEmail }}</div>
-        <template v-if="tokenVerified">
+        <template v-if="fetchApiLink">
           <div class="fetch-label">{{ $t('fetchApiLink') }}</div>
           <el-input :model-value="fetchApiLink" readonly type="textarea" :rows="3"/>
           <el-button class="btn" type="primary" @click="copyAccount(fetchApiLink)">{{ $t('groupExportCopy') }}</el-button>
+          <div class="fetch-hint">{{ $t('fetchApiPerAccount') }}</div>
         </template>
         <template v-else>
-          <div class="fetch-hint">{{ tokenVerifying ? $t('fetchApiLoading') : $t('fetchApiAdminOnly') }}</div>
+          <div class="fetch-hint">{{ $t('fetchApiLoading') }}</div>
         </template>
       </div>
     </el-dialog>
@@ -260,7 +262,6 @@
           <el-radio value="email">{{ $t('groupExportEmailOnly') }}</el-radio>
           <el-radio value="link">{{ $t('groupExportWithApi') }}</el-radio>
         </el-radio-group>
-        <div class="fetch-hint" v-if="exportFormat === 'link' && !tokenVerified">{{ tokenVerifying ? $t('fetchApiLoading') : $t('fetchApiAdminOnly') }}</div>
         <div class="batch-preview">{{ $t('groupExportCount', {msg: exportList.length}) }}</div>
         <el-input :model-value="exportText" readonly type="textarea" :rows="8"/>
         <div class="export-btns">
@@ -293,10 +294,11 @@ import {
   accountSetAsTop,
   accountGroups,
   accountExportGroup,
-  accountSetGroup
+  accountSetGroup,
+  accountFetchToken,
+  accountResetFetchToken
 } from "@/request/account.js";
 import {sleep} from "@/utils/time-utils.js"
-import {getReceiveToken} from "@/request/public.js";
 import {refreshWebsiteConfig} from "@/utils/website-config.js";
 import {isEmail} from "@/utils/verify-utils.js";
 import {useSettingStore} from "@/store/setting.js";
@@ -386,9 +388,7 @@ const setGroupLoading = ref(false)
 const groupNameInput = ref('')
 const fetchApiShow = ref(false)
 const fetchApiEmail = ref('')
-const receiveToken = ref(sessionStorage.getItem('receiveApiToken') || '')
-const tokenVerified = ref(false)
-const tokenVerifying = ref(false)
+const fetchApiLink = ref('')
 const exportShow = ref(false)
 const exportGroup = ref('__all__')
 const exportFormat = ref('email')
@@ -427,49 +427,37 @@ function submitSetGroup() {
   }).finally(() => { setGroupLoading.value = false })
 }
 
-function fetchLink(email) {
-  return `${window.location.origin}/api/public/fetch?token=${encodeURIComponent(receiveToken.value)}&toEmail=${encodeURIComponent(email)}`
-}
-
-const fetchApiLink = computed(() => fetchApiEmail.value && tokenVerified.value ? fetchLink(fetchApiEmail.value) : '')
-
-async function verifyReceiveToken(token) {
-  if (!token) return false
-  try {
-    const res = await fetch(`${window.location.origin}/api/public/verifyToken`, {headers: {Authorization: token}})
-    const data = await res.json().catch(() => null)
-    return data?.code === 200
-  } catch { return false }
-}
-
-async function ensureTokenVerified(showError = true) {
-  if (tokenVerified.value && receiveToken.value) return true
-  tokenVerifying.value = true
-  try {
-    const data = await getReceiveToken()
-    if (data?.token) {
-      receiveToken.value = data.token
-      tokenVerified.value = true
-      sessionStorage.setItem('receiveApiToken', data.token)
-      return true
-    }
-    tokenVerified.value = false
-    return false
-  } catch {
-    tokenVerified.value = false
-    if (showError) ElMessage({message: t('fetchApiAdminOnly'), type: 'error', plain: true})
-    return false
-  } finally { tokenVerifying.value = false }
+function fetchLink(email, token) {
+  return `${window.location.origin}/api/public/fetch?token=${encodeURIComponent(token)}&toEmail=${encodeURIComponent(email)}`
 }
 
 async function openFetchApi(item) {
   fetchApiEmail.value = item.email
+  fetchApiLink.value = ''
   fetchApiShow.value = true
-  await ensureTokenVerified()
+  try {
+    const data = await accountFetchToken(item.accountId)
+    fetchApiLink.value = fetchLink(data.email, data.token)
+  } catch {
+    fetchApiShow.value = false
+    ElMessage({message: t('fetchApiAdminOnly'), type: 'error', plain: true})
+  }
+}
+
+async function resetFetchApi(item) {
+  try {
+    const data = await accountResetFetchToken(item.accountId)
+    fetchApiEmail.value = data.email
+    fetchApiLink.value = fetchLink(data.email, data.token)
+    fetchApiShow.value = true
+    ElMessage({message: t('fetchApiResetSuccess'), type: 'success', plain: true})
+  } catch {
+    ElMessage({message: t('fetchApiAdminOnly'), type: 'error', plain: true})
+  }
 }
 
 const exportText = computed(() => exportList.value.map(row =>
-  exportFormat.value === 'link' && tokenVerified.value ? `${row.email}----${fetchLink(row.email)}` : row.email
+  exportFormat.value === 'link' && row.fetchToken ? `${row.email}----${fetchLink(row.email, row.fetchToken)}` : row.email
 ).join('\n'))
 
 function loadExportList() {
@@ -481,7 +469,6 @@ function loadExportList() {
 async function openExport() {
   exportGroup.value = groupFilter.value
   exportShow.value = true
-  ensureTokenVerified(false)
   loadGroups()
   loadExportList()
 }

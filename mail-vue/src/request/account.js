@@ -38,3 +38,10 @@ export function accountExportGroup(groupName, all) {
 export function accountSetGroup(accountId, groupName) {
     return http.put('/account/setGroup', {accountId, groupName})
 }
+
+export function accountFetchToken(accountId) {
+    return http.get('/account/fetchToken', {params: {accountId}})
+}
+export function accountResetFetchToken(accountId) {
+    return http.post('/account/fetchToken/reset', {accountId})
+}

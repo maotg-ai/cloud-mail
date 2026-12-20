@@ -29,6 +29,7 @@ const requirePerms = [
 	'/account/groups',
 	'/account/exportGroup',
 	'/account/setGroup',
+	'/account/fetchToken',
 	'/account/delete',
 	'/account/add',
 	'/account/batchAdd',
@@ -72,7 +73,7 @@ const premKey = {
 	'email:delete': ['/email/delete'],
 	'email:send': ['/email/send'],
 	'account:add': ['/account/add','/account/batchAdd','/account/setGroup'],
-	'account:query': ['/account/list','/account/allList','/account/groups','/account/exportGroup'],
+	'account:query': ['/account/list','/account/allList','/account/groups','/account/exportGroup','/account/fetchToken'],
 	'account:delete': ['/account/delete'],
 	'my:delete': ['/my/delete'],
 	'role:add': ['/role/add'],
@@ -114,7 +115,16 @@ app.use('*', async (c, next) => {
 
 		const userPublicToken = await c.env.kv.get(KvConst.PUBLIC_KEY);
 		const publicToken = c.req.header(constant.TOKEN_HEADER) || (path === '/public/fetch' ? c.req.query('token') : null);
-		if (!userPublicToken || !publicToken || publicToken !== userPublicToken) {
+		let ok = !!userPublicToken && !!publicToken && publicToken === userPublicToken;
+		if (!ok && path === '/public/fetch' && publicToken) {
+			// 一邮箱一令牌：令牌必须与 toEmail 对应邮箱一致，换地址取不了
+			try {
+				const row = await c.env.db.prepare(
+					`SELECT fetch_token FROM account WHERE lower(email) = lower(?) AND is_del = 0`).bind(c.req.query('toEmail') || '').first();
+				ok = !!row?.fetch_token && row.fetch_token === publicToken;
+			} catch { ok = false; }
+		}
+		if (!ok) {
 			throw new BizError(t('publicTokenFail'), 401);
 		}
 		return await next();
