@@ -27,11 +27,11 @@
         <el-option v-for="g in namedGroups" :key="g.groupName" :label="`${g.groupName} (${g.count})`" :value="g.groupName"/>
       </el-select>
       <button class="group-export-btn" type="button" @click="openExport">
-        <Icon icon="ion:download-outline" width="16" height="16"/>
+        <Icon icon="ion:download-outline" width="14" height="14"/>
         <span>{{ $t('groupExport') }}</span>
       </button>
       <button class="group-export-btn" type="button" v-if="hasPerm('account:delete')" @click="toggleMulti">
-        <Icon icon="ion:checkbox-outline" width="16" height="16"/>
+        <Icon icon="ion:checkbox-outline" width="14" height="14"/>
         <span>{{ multiMode ? $t('multiSelectExit') : $t('multiSelect') }}</span>
       </button>
     </div>
@@ -1140,20 +1140,34 @@ path[fill="#ffdda1"] {
     flex: none;
     padding: 8px 12px 2px;
     display: flex;
-    gap: 8px;
-    .group-select { flex: 1; min-width: 0; }
+    flex-wrap: wrap;
+    gap: 6px;
+    .group-select { flex: 1 1 130px; min-width: 130px; }
+    .group-select :deep(.el-select__wrapper) {
+      background: var(--card-bg);
+      box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    }
+    .group-select :deep(.el-select__selected-item),
+    .group-select :deep(.el-select__placeholder),
+    .group-select :deep(.el-select__input) {
+      color: var(--el-text-color-primary) !important;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .group-select :deep(.el-select__caret) { color: var(--el-text-color-regular); }
     .group-export-btn {
       flex: none;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 0 12px;
-      border: 1.5px solid var(--brand-color);
-      border-radius: 10px;
+      gap: 3px;
+      padding: 0 8px;
+      min-height: 32px;
+      border: 1px solid var(--brand-color);
+      border-radius: 8px;
       background: transparent;
       color: var(--brand-color);
-      font-size: 13px;
-      font-weight: 700;
+      font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
       &:hover { background: color-mix(in srgb, var(--brand-color) 10%, transparent); }
     }
