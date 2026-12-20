@@ -1,0 +1,5 @@
+import http from '@/axios/index.js';
+
+export function genPublicToken(email, password) {
+    return http.post('/public/genToken', {email, password})
+}

@@ -455,10 +455,54 @@
               </div>
             </div>
           </div>
+
+          <!-- Receive API Card -->
+          <div class="settings-card">
+            <div class="card-title"><span class="card-icon"><Icon icon="fluent:key-24-regular" width="20" height="20"/></span><div class="card-head-text"><div class="card-head-name">{{ $t('receiveApi') }}</div><div class="card-head-desc">{{ $t('receiveApiDesc') }}</div></div></div>
+            <div class="card-content">
+              <div class="setting-item">
+                <div><span>{{ $t('receiveApiUrl') }}</span></div>
+                <div class="forward">
+                  <span class="api-text">{{ receiveApiUrl }}</span>
+                  <el-button class="opt-button" size="small" type="primary" @click="copyText(receiveApiUrl)">
+                    <Icon icon="fluent:copy-24-regular" width="18" height="18"/><span>{{ $t('copy') }}</span>
+                  </el-button>
+                </div>
+              </div>
+              <div class="setting-item" v-if="receiveApiToken">
+                <div><span>{{ $t('receiveApiToken') }}</span></div>
+                <div class="forward">
+                  <span class="api-text">{{ receiveApiToken }}</span>
+                  <el-button class="opt-button" size="small" type="primary" @click="copyText(receiveApiToken)">
+                    <Icon icon="fluent:copy-24-regular" width="18" height="18"/><span>{{ $t('copy') }}</span>
+                  </el-button>
+                </div>
+              </div>
+              <div class="api-example-wrap">
+                <div class="api-example-head">
+                  <span>{{ $t('receiveApiExample') }}</span>
+                  <el-button class="opt-button" size="small" type="primary" @click="copyText(receiveApiExample)">
+                    <Icon icon="fluent:copy-24-regular" width="18" height="18"/><span>{{ $t('copy') }}</span>
+                  </el-button>
+                </div>
+                <pre class="api-example">{{ receiveApiExample }}</pre>
+              </div>
+              <div class="api-warn">{{ $t('receiveApiWarn') }}</div>
+              <el-button type="primary" style="width: 100%; margin-top: 12px" @click="receiveApiShow = true">{{ $t('receiveApiGen') }}</el-button>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Dialogs remain the same -->
+
+      <el-dialog v-model="receiveApiShow" :title="$t('receiveApiGen')" width="380" @closed="receiveApiPassword = ''">
+        <form @submit.prevent>
+          <div class="api-warn" style="margin-bottom: 15px">{{ $t('receiveApiWarn') }}</div>
+          <el-input type="password" show-password :placeholder="$t('receiveApiAdminPassword')" v-model="receiveApiPassword" @keyup.enter="genReceiveApiToken"/>
+          <el-button type="primary" style="width: 100%; margin-top: 15px" :loading="receiveApiLoading" @click="genReceiveApiToken">{{ $t('receiveApiGen') }}</el-button>
+        </form>
+      </el-dialog>
       <el-dialog v-model="editTitleShow" :title="$t('changeTitle')" width="340" @closed="editTitle = setting.title">
         <form @submit.prevent>
           <el-input type="text" :placeholder="$t('websiteTitle')" v-model="editTitle" @keyup.enter="saveTitle"/>
@@ -917,6 +961,7 @@ Authorization: &lt;secret&gt;</pre>
 <script setup>
 import {computed, defineOptions, nextTick, reactive, ref} from "vue";
 import {deleteBackground, setBackground, setBlackList, settingQuery, settingSet} from "@/request/setting.js";
+import {genPublicToken} from "@/request/public.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useUiStore} from "@/store/ui.js";
 import {useUserStore} from "@/store/user.js";
@@ -950,6 +995,12 @@ const userStore = useUserStore();
 const editTitleShow = ref(false)
 const resendTokenFormShow = ref(false)
 const smtpSettingShow = ref(false)
+const receiveApiShow = ref(false)
+const receiveApiLoading = ref(false)
+const receiveApiPassword = ref('')
+const receiveApiToken = ref('')
+const receiveApiUrl = computed(() => window.location.origin + '/api/public/emailList')
+const receiveApiExample = computed(() => `curl -X POST ${receiveApiUrl.value} \\\n  -H "Authorization: ${receiveApiToken.value || '<令牌>'}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"toEmail":"要查的邮箱地址","size":20,"num":1}'`)
 const blackFormShow = ref(false)
 const autoCleanShow = ref(false)
 const aiCodeFilterShow = ref(false)
@@ -1775,6 +1826,32 @@ function editSetting(settingForm, refreshStatus = true) {
     clearS3Loading.value = false
   })
 }
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage({message: t('copySuccessMsg'), type: 'success', plain: true})
+  } catch (e) {
+    ElMessage({message: t('copyFailMsg'), type: 'error', plain: true})
+  }
+}
+
+async function genReceiveApiToken() {
+  if (!receiveApiPassword.value) {
+    ElMessage({message: t('receiveApiPasswordRequired'), type: 'warning', plain: true})
+    return
+  }
+  receiveApiLoading.value = true
+  try {
+    const data = await genPublicToken(userStore.user.email, receiveApiPassword.value)
+    receiveApiToken.value = data.token
+    receiveApiShow.value = false
+    ElMessage({message: t('receiveApiGenSuccess'), type: 'success', plain: true})
+  } finally {
+    receiveApiLoading.value = false
+    receiveApiPassword.value = ''
+  }
+}
 </script>
 
 <style scoped lang="scss">
@@ -2493,4 +2570,10 @@ form .el-button {
 <style>
 .el-popper.is-dark {
 }
+
+.api-text { word-break: break-all; font-size: 13px; color: var(--el-text-color-regular); }
+.api-example-wrap { margin-top: 12px; }
+.api-example-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.api-example { white-space: pre-wrap; word-break: break-all; background: var(--el-fill-color-light); border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.6; margin: 0; }
+.api-warn { margin-top: 12px; color: var(--el-color-warning); font-size: 13px; line-height: 1.6; }
 </style>
