@@ -45,3 +45,9 @@ export function accountFetchToken(accountId) {
 export function accountResetFetchToken(accountId) {
     return http.post('/account/fetchToken/reset', {accountId})
 }
+export function accountBatchDelete(accountIds, all) {
+    return http.post('/account/batchDelete', {accountIds, all: all ? 1 : 0})
+}
+export function accountDeleteGroup(groupName, all) {
+    return http.post('/account/deleteGroup', {groupName, all: all ? 1 : 0})
+}

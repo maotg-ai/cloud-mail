@@ -30,12 +30,26 @@
         <Icon icon="ion:download-outline" width="16" height="16"/>
         <span>{{ $t('groupExport') }}</span>
       </button>
+      <button class="group-export-btn" type="button" v-if="hasPerm('account:delete')" @click="toggleMulti">
+        <Icon icon="ion:checkbox-outline" width="16" height="16"/>
+        <span>{{ multiMode ? $t('multiSelectExit') : $t('multiSelect') }}</span>
+      </button>
+    </div>
+    <div class="select-bar" v-if="multiMode">
+      <button type="button" @click="selectAllCurrent">{{ $t('selectAllCurrent') }}</button>
+      <button type="button" @click="selectInvert">{{ $t('selectInvert') }}</button>
+      <button type="button" class="select-del" :disabled="!selectedIds.size || batchDelLoading" @click="confirmBatchDelete">
+        {{ $t('batchDeleteBtn', {msg: selectedIds.size}) }}
+      </button>
     </div>
     <el-scrollbar class="scrollbar" ref="scrollbarRef">
       <div v-infinite-scroll="getAccountList" :infinite-scroll-distance="600" :infinite-scroll-immediate="false">
         <el-card class="item" :class="itemBg(item.accountId)" v-for="(item, index) in accounts" :key="item.accountId"
-                 @click="changeAccount(item)">
+                 @click="onCardClick(item)">
           <div class="account-head">
+            <el-checkbox v-if="multiMode" class="account-check" :model-value="selectedIds.has(item.accountId)"
+                         :disabled="item.accountId === userStore.user.account.accountId"
+                         @click.stop @change="toggleSelect(item)"/>
             <div class="account-avatar" :style="{background: avatarBg(item.email)}">{{ avatarText(item.email) }}</div>
             <div class="account-meta">
               <div class="account">{{ item.email }}</div>
@@ -267,6 +281,10 @@
         <div class="export-btns">
           <el-button type="primary" @click="copyAccount(exportText)">{{ $t('groupExportCopy') }}</el-button>
           <el-button @click="downloadExport">{{ $t('groupExportDownload') }}</el-button>
+          <el-button type="danger" plain v-if="hasPerm('account:delete') && exportGroup !== '__all__'"
+                     :disabled="!exportList.length || batchDelLoading" @click="confirmDeleteGroup">
+            {{ $t('groupDelete') }} ({{ exportList.length }})
+          </el-button>
         </div>
       </div>
     </el-dialog>
@@ -296,7 +314,9 @@ import {
   accountExportGroup,
   accountSetGroup,
   accountFetchToken,
-  accountResetFetchToken
+  accountResetFetchToken,
+  accountBatchDelete,
+  accountDeleteGroup
 } from "@/request/account.js";
 import {sleep} from "@/utils/time-utils.js"
 import {refreshWebsiteConfig} from "@/utils/website-config.js";
@@ -394,6 +414,74 @@ const exportGroup = ref('__all__')
 const exportFormat = ref('email')
 const exportAllUsers = ref(false)
 const exportList = ref([])
+const multiMode = ref(false)
+const selectedIds = ref(new Set())
+const batchDelLoading = ref(false)
+
+function toggleMulti() {
+  multiMode.value = !multiMode.value
+  selectedIds.value = new Set()
+}
+function onCardClick(item) {
+  if (multiMode.value) { toggleSelect(item); return }
+  changeAccount(item)
+}
+function toggleSelect(item) {
+  if (item.accountId === userStore.user.account.accountId) return
+  const next = new Set(selectedIds.value)
+  next.has(item.accountId) ? next.delete(item.accountId) : next.add(item.accountId)
+  selectedIds.value = next
+}
+function selectAllCurrent() {
+  selectedIds.value = new Set(accounts.filter(a => a.accountId !== userStore.user.account.accountId).map(a => a.accountId))
+}
+function selectInvert() {
+  const next = new Set()
+  accounts.forEach(a => {
+    if (a.accountId !== userStore.user.account.accountId && !selectedIds.value.has(a.accountId)) next.add(a.accountId)
+  })
+  selectedIds.value = next
+}
+async function twoStepConfirm(msg1, msg2) {
+  const opts = {confirmButtonText: t('confirm'), cancelButtonText: t('cancel'), type: 'warning'}
+  await ElMessageBox.confirm(msg1, opts)
+  await ElMessageBox.confirm(msg2, {...opts, confirmButtonClass: 'el-button--danger'})
+}
+async function confirmBatchDelete() {
+  const ids = [...selectedIds.value]
+  if (!ids.length || batchDelLoading.value) return
+  try {
+    await twoStepConfirm(t('batchDeleteConfirm', {msg: ids.length}), t('batchDeleteConfirm2', {msg: ids.length}))
+  } catch { return }
+  batchDelLoading.value = true
+  try {
+    const res = await accountBatchDelete(ids, false)
+    ElMessage({message: t('batchDeleteResult', {ok: res.successCount, fail: res.failedCount}), type: res.failedCount ? 'warning' : 'success', plain: true})
+    multiMode.value = false
+    selectedIds.value = new Set()
+    loadGroups()
+    refresh()
+    userStore.refreshUserInfo()
+  } finally { batchDelLoading.value = false }
+}
+async function confirmDeleteGroup() {
+  const count = exportList.value.length
+  if (!count || batchDelLoading.value) return
+  const name = exportGroup.value === '__none__' ? t('groupNone') : exportGroup.value
+  try {
+    await twoStepConfirm(t('groupDeleteConfirm', {name, msg: count}), t('groupDeleteConfirm2', {name, msg: count}))
+  } catch { return }
+  batchDelLoading.value = true
+  try {
+    const res = await accountDeleteGroup(exportGroup.value, exportAllUsers.value)
+    ElMessage({message: t('batchDeleteResult', {ok: res.successCount, fail: res.failedCount}), type: res.failedCount ? 'warning' : 'success', plain: true})
+    exportShow.value = false
+    selectedIds.value = new Set()
+    loadGroups()
+    refresh()
+    userStore.refreshUserInfo()
+  } finally { batchDelLoading.value = false }
+}
 
 function groupCountOf(name) {
   return groups.value.find(g => (g.groupName || '') === name)?.count || 0
@@ -407,6 +495,7 @@ function loadGroups() {
 }
 
 function changeGroupFilter() {
+  selectedIds.value = new Set()
   refresh()
 }
 
@@ -1049,6 +1138,13 @@ path[fill="#ffdda1"] {
     }
   }
 
+  .select-bar {
+    flex: none; padding: 6px 12px 2px; display: flex; gap: 8px; flex-wrap: wrap;
+    button { padding: 6px 12px; border: 1px solid var(--el-border-color); border-radius: 999px; background: var(--card-bg); color: var(--el-text-color-regular); font-size: 13px; font-weight: 600; cursor: pointer; }
+    .select-del { border-color: #F56C6C; color: #F56C6C; }
+    .select-del:disabled { opacity: .45; cursor: not-allowed; }
+  }
+  .account-check { flex: none; }
   .group-tag {
     display: inline-block;
     margin-top: 3px;

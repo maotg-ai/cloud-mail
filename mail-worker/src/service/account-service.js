@@ -377,6 +377,59 @@ const accountService = {
 			.run();
 	},
 
+	// 批量删除：accountIds 多选，或 groupName 按分组。普通用户只删自己的，管理员 all=1 删全部用户。
+	// 与单个删除一致：syncDelete 开物理删（邮件+附件+账号行），否则软删。单次上限 500。
+	async batchDelete(c, params, userId) {
+		await this.ensureGroupColumn(c);
+		const user = await userService.selectById(c, userId);
+		const isAdmin = user.email === c.env.admin;
+		const scopeAll = isAdmin && String(params.all) === '1';
+		const MAX = 500;
+		let requestedIds = null;
+
+		if (Array.isArray(params.accountIds)) {
+			requestedIds = [...new Set(params.accountIds.map(Number).filter(id => Number.isInteger(id) && id > 0))];
+			if (requestedIds.length === 0) throw new BizError(t('batchDeleteEmpty'));
+			if (requestedIds.length > MAX) throw new BizError(t('batchDeleteMax', { msg: MAX }));
+		} else if (params.groupName !== undefined && params.groupName !== null && params.groupName !== '__all__') {
+			const groupCond = eq(account.groupName, params.groupName === '__none__' ? '' : String(params.groupName));
+			const rows = await orm(c).select({ accountId: account.accountId }).from(account)
+				.where(and(eq(account.isDel, isDel.NORMAL), scopeAll ? undefined : eq(account.userId, userId), groupCond))
+				.orderBy(asc(account.accountId)).limit(MAX + 1).all();
+			if (rows.length > MAX) throw new BizError(t('batchDeleteMax', { msg: MAX }));
+			requestedIds = rows.map(r => r.accountId);
+			if (requestedIds.length === 0) return { total: 0, successCount: 0, failedCount: 0 };
+		} else {
+			throw new BizError(t('batchDeleteEmpty'));
+		}
+
+		// 分片查（D1 单语句 100 参数上限，50 一片）
+		const rows = [];
+		for (let i = 0; i < requestedIds.length; i += 50) {
+			const chunk = requestedIds.slice(i, i + 50);
+			const part = await orm(c).select({ accountId: account.accountId, email: account.email }).from(account)
+				.where(and(eq(account.isDel, isDel.NORMAL), scopeAll ? undefined : eq(account.userId, userId), inArray(account.accountId, chunk)))
+				.all();
+			rows.push(...part);
+		}
+		// 当前登录主邮箱 / 管理员主邮箱不可删
+		const deletable = rows.filter(r => r.email !== user.email && r.email !== c.env.admin);
+		const ids = deletable.map(r => r.accountId);
+
+		const { syncDelete } = await settingService.query(c);
+		for (let i = 0; i < ids.length; i += 25) {
+			const chunk = ids.slice(i, i + 25);
+			if (syncDelete === settingConst.syncDelete.OPEN) {
+				await emailService.physicsDeleteByAccountIds(c, chunk);
+				await orm(c).delete(account).where(inArray(account.accountId, chunk)).run();
+			} else {
+				await orm(c).update(account).set({ isDel: isDel.DELETE })
+					.where(and(eq(account.isDel, isDel.NORMAL), inArray(account.accountId, chunk))).run();
+			}
+		}
+		return { total: requestedIds.length, successCount: ids.length, failedCount: requestedIds.length - ids.length };
+	},
+
 	selectById(c, accountId) {
 		return orm(c).select().from(account).where(
 			and(eq(account.accountId, accountId),

@@ -18,6 +18,16 @@ app.delete('/account/delete', async (c) => {
 	return c.json(result.ok());
 });
 
+app.post('/account/batchDelete', async (c) => {
+	const data = await accountService.batchDelete(c, await c.req.json(), userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
+app.post('/account/deleteGroup', async (c) => {
+	const data = await accountService.batchDelete(c, await c.req.json(), userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
 app.post('/account/add', async (c) => {
 	const account = await accountService.add(c, await c.req.json(), userContext.getUserId(c));
 	return c.json(result.ok(account));

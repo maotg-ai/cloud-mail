@@ -10,6 +10,8 @@ const en = {
 	isRegAccount: 'This Email is already registered',
 	accountLimit: 'Email address limit reached',
 	delMyAccount: 'Cannot delete your own email',
+	batchDeleteEmpty: 'Select mailboxes to delete',
+	batchDeleteMax: 'Delete at most {msg} mailboxes at a time',
 	noUserAccount: 'This email does not belong to the current user',
 	notOwner: 'You can only add an alias to your own email',
 	usernameLengthLimit: 'Username length exceeds the limit',

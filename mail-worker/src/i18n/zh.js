@@ -10,6 +10,8 @@ const zh = {
 	isRegAccount: '该邮箱已被注册',
 	accountLimit: '添加邮箱数量到达限制',
 	delMyAccount: '不可以删除自己的邮箱',
+	batchDeleteEmpty: '请选择要删除的邮箱',
+	batchDeleteMax: '单次最多删除 {msg} 个邮箱，请分批删除',
 	noUserAccount: '该邮箱不属于当前用户',
 	notOwner: '只能在自己的邮箱上添加别名',
 	usernameLengthLimit: '用户名长度超出限制',
