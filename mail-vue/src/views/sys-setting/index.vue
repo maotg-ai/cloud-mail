@@ -487,6 +487,27 @@
                 </div>
                 <pre class="api-example">{{ receiveApiExample }}</pre>
               </div>
+
+              <div v-if="receiveApiToken" class="api-batch">
+                <div class="api-example-head">
+                  <span>{{ $t('receiveApiBatch') }}（{{ batchAccounts.length }}）</span>
+                </div>
+                <div class="api-batch-tools">
+                  <el-button size="small" @click="batchSelectAll">{{ $t('receiveApiSelectAll') }}</el-button>
+                  <el-button size="small" @click="batchInvert">{{ $t('receiveApiInvert') }}</el-button>
+                  <el-button size="small" type="primary" @click="copyText(batchLines(batchAccounts))">{{ $t('receiveApiCopyAll') }}</el-button>
+                  <el-button size="small" type="primary" @click="copyBatchSelected">{{ $t('receiveApiCopySelected') }}（{{ batchSelected.length }}）</el-button>
+                  <el-button size="small" @click="downloadBatch">{{ $t('receiveApiDownload') }}</el-button>
+                </div>
+                <div v-if="batchLoading" class="api-warn">{{ $t('receiveApiLoadingAccounts') }}</div>
+                <div class="api-batch-list">
+                  <label v-for="a in batchAccounts" :key="a.accountId" class="api-batch-row">
+                    <el-checkbox v-model="batchChecked[a.email]"/>
+                    <span class="api-batch-line">{{ batchLine(a.email) }}</span>
+                  </label>
+                </div>
+                <div class="api-warn">{{ $t('receiveApiLinkWarn') }}</div>
+              </div>
               <div class="api-warn">{{ $t('receiveApiWarn') }}</div>
               <el-button type="primary" style="width: 100%; margin-top: 12px" @click="receiveApiShow = true">{{ $t('receiveApiGen') }}</el-button>
             </div>
@@ -961,7 +982,7 @@ Authorization: &lt;secret&gt;</pre>
 <script setup>
 import {computed, defineOptions, nextTick, reactive, ref} from "vue";
 import {deleteBackground, setBackground, setBlackList, settingQuery, settingSet} from "@/request/setting.js";
-import {genPublicToken} from "@/request/public.js";
+import {genPublicToken, accountAllList} from "@/request/public.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useUiStore} from "@/store/ui.js";
 import {useUserStore} from "@/store/user.js";
@@ -999,6 +1020,10 @@ const receiveApiShow = ref(false)
 const receiveApiLoading = ref(false)
 const receiveApiPassword = ref('')
 const receiveApiToken = ref('')
+const batchAccounts = ref([])
+const batchChecked = reactive({})
+const batchLoading = ref(false)
+const batchSelected = computed(() => batchAccounts.value.filter(a => batchChecked[a.email]))
 const receiveApiUrl = computed(() => window.location.origin + '/api/public/emailList')
 const receiveApiExample = computed(() => `curl -X POST ${receiveApiUrl.value} \\\n  -H "Authorization: ${receiveApiToken.value || '<令牌>'}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"toEmail":"要查的邮箱地址","size":20,"num":1}'`)
 const blackFormShow = ref(false)
@@ -1836,6 +1861,52 @@ async function copyText(text) {
   }
 }
 
+function batchLine(email) {
+  return `${email}----${window.location.origin}/api/public/fetch?token=${receiveApiToken.value}&toEmail=${encodeURIComponent(email)}&size=1`
+}
+function batchLines(list) {
+  return list.map(a => batchLine(a.email)).join('\n')
+}
+function batchSelectAll() {
+  batchAccounts.value.forEach(a => batchChecked[a.email] = true)
+}
+function batchInvert() {
+  batchAccounts.value.forEach(a => batchChecked[a.email] = !batchChecked[a.email])
+}
+async function copyBatchSelected() {
+  if (!batchSelected.value.length) {
+    ElMessage({message: t('receiveApiNoSelection'), type: 'warning', plain: true})
+    return
+  }
+  await copyText(batchLines(batchSelected.value))
+}
+function downloadBatch() {
+  const list = batchSelected.value.length ? batchSelected.value : batchAccounts.value
+  const blob = new Blob([batchLines(list)], {type: 'text/plain;charset=utf-8'})
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = 'mail-fetch-api.txt'
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+async function loadBatchAccounts() {
+  batchLoading.value = true
+  try {
+    const all = []
+    let num = 1
+    while (true) {
+      const data = await accountAllList(num, 500)
+      all.push(...data.list)
+      if (all.length >= data.total || data.list.length === 0) break
+      num++
+    }
+    batchAccounts.value = all
+    all.forEach(a => batchChecked[a.email] = true)
+  } finally {
+    batchLoading.value = false
+  }
+}
+
 async function genReceiveApiToken() {
   if (!receiveApiPassword.value) {
     ElMessage({message: t('receiveApiPasswordRequired'), type: 'warning', plain: true})
@@ -1847,6 +1918,7 @@ async function genReceiveApiToken() {
     receiveApiToken.value = data.token
     receiveApiShow.value = false
     ElMessage({message: t('receiveApiGenSuccess'), type: 'success', plain: true})
+    await loadBatchAccounts()
   } finally {
     receiveApiLoading.value = false
     receiveApiPassword.value = ''
@@ -2576,4 +2648,10 @@ form .el-button {
 .api-example-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .api-example { white-space: pre-wrap; word-break: break-all; background: var(--el-fill-color-light); border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.6; margin: 0; }
 .api-warn { margin-top: 12px; color: var(--el-color-warning); font-size: 13px; line-height: 1.6; }
+
+.api-batch { margin-top: 16px; }
+.api-batch-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.api-batch-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--el-border-color-light); border-radius: 8px; padding: 8px 12px; }
+.api-batch-row { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; cursor: pointer; }
+.api-batch-line { font-size: 12px; line-height: 1.6; word-break: break-all; }
 </style>

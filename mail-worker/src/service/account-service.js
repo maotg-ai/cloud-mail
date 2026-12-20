@@ -398,6 +398,20 @@ const accountService = {
 		await orm(c).update(account).set({name}).where(and(eq(account.userId, userId),eq(account.accountId, accountId))).run();
 	},
 
+	async allList(c, params) {
+		let num = Number(params.num);
+		let size = Number(params.size);
+		if (isNaN(num) || num < 1) num = 1;
+		if (isNaN(size) || size < 1) size = 500;
+		if (size > 500) size = 500;
+		const list = await orm(c).select({accountId: account.accountId, email: account.email})
+			.from(account).where(eq(account.isDel, isDel.NORMAL))
+			.orderBy(asc(account.accountId)).limit(size).offset((num - 1) * size);
+		const { total } = await orm(c).select({ total: count() }).from(account)
+			.where(eq(account.isDel, isDel.NORMAL)).get();
+		return { list, total };
+	},
+
 	async allAccount(c, params) {
 
 		let { userId, num, size } = params

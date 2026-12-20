@@ -25,6 +25,7 @@ const requirePerms = [
 	'/email/send',
 	'/email/delete',
 	'/account/list',
+	'/account/allList',
 	'/account/delete',
 	'/account/add',
 	'/account/batchAdd',
@@ -67,7 +68,7 @@ const premKey = {
 	'email:delete': ['/email/delete'],
 	'email:send': ['/email/send'],
 	'account:add': ['/account/add','/account/batchAdd'],
-	'account:query': ['/account/list'],
+	'account:query': ['/account/list','/account/allList'],
 	'account:delete': ['/account/delete'],
 	'my:delete': ['/my/delete'],
 	'role:add': ['/role/add'],
@@ -108,7 +109,7 @@ app.use('*', async (c, next) => {
 	if (path.startsWith('/public')) {
 
 		const userPublicToken = await c.env.kv.get(KvConst.PUBLIC_KEY);
-		const publicToken = c.req.header(constant.TOKEN_HEADER);
+		const publicToken = c.req.header(constant.TOKEN_HEADER) || (path === '/public/fetch' ? c.req.query('token') : null);
 		if (publicToken !== userPublicToken) {
 			throw new BizError(t('publicTokenFail'), 401);
 		}

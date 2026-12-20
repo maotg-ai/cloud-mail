@@ -7,6 +7,11 @@ app.post('/public/genToken', async (c) => {
 	return c.json(result.ok(data));
 });
 
+app.get('/public/fetch', async (c) => {
+	const list = await publicService.fetch(c, c.req.query());
+	return c.json(result.ok(list));
+});
+
 app.post('/public/emailList', async (c) => {
 	const list = await publicService.emailList(c, await c.req.json());
 	return c.json(result.ok(list));

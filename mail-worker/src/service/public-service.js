@@ -95,6 +95,29 @@ const publicService = {
 
 	},
 
+	async fetch(c, params) {
+		const { toEmail } = params;
+		if (!toEmail || !verifyUtils.isEmail(toEmail)) {
+			throw new BizError(t('notEmail'));
+		}
+		let size = Number(params.size);
+		if (isNaN(size) || size < 1) size = 1;
+		if (size > 20) size = 20;
+		return await orm(c).select({
+			emailId: email.emailId,
+			sendEmail: email.sendEmail,
+			sendName: email.name,
+			subject: email.subject,
+			toEmail: email.toEmail,
+			createTime: email.createTime,
+			content: email.content,
+			text: email.text,
+		}).from(email)
+			.where(sql`lower(${email.toEmail}) = lower(${toEmail})`)
+			.orderBy(desc(email.emailId))
+			.limit(size);
+	},
+
 	async addUser(c, params) {
 		const { list } = params;
 
