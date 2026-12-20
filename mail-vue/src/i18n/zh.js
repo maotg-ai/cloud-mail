@@ -40,6 +40,7 @@ const zh = {
     groupExportCopy: '复制',
     groupExportDownload: '下载 TXT',
     groupExportCount: '共 {msg} 个邮箱',
+    groupExportSelected: '已选 {msg} 个',
     groupExportAllUsers: '包含全部用户的邮箱（管理员）',
     groupSet: '设置分组',
     groupSetPlaceholder: '分组名，留空为未分组',

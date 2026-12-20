@@ -40,6 +40,7 @@ const en = {
     groupExportCopy: 'Copy',
     groupExportDownload: 'Download TXT',
     groupExportCount: '{msg} mailboxes',
+    groupExportSelected: '{msg} selected',
     groupExportAllUsers: 'Include all users (admin)',
     groupSet: 'Set group',
     groupSetPlaceholder: 'Group name, empty = ungrouped',

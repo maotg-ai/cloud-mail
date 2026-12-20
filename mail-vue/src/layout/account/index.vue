@@ -276,8 +276,18 @@
           <el-radio value="email">{{ $t('groupExportEmailOnly') }}</el-radio>
           <el-radio value="link">{{ $t('groupExportWithApi') }}</el-radio>
         </el-radio-group>
-        <div class="batch-preview">{{ $t('groupExportCount', {msg: exportList.length}) }}</div>
-        <el-input :model-value="exportText" readonly type="textarea" :rows="8"/>
+        <div class="batch-preview">{{ $t('groupExportCount', {msg: exportList.length}) }} · {{ $t('groupExportSelected', {msg: exportSelected.size}) }}</div>
+        <div class="export-select-bar">
+          <button type="button" @click="exportSelectAll">{{ $t('selectAllCurrent') }}</button>
+          <button type="button" @click="exportSelectInvert">{{ $t('selectInvert') }}</button>
+        </div>
+        <div class="export-check-list">
+          <label class="export-check-item" v-for="row in exportList" :key="row.accountId">
+            <el-checkbox :model-value="exportSelected.has(row.accountId)" @change="toggleExportSelect(row)"/>
+            <span>{{ row.email }}</span>
+          </label>
+        </div>
+        <el-input :model-value="exportText" readonly type="textarea" :rows="6"/>
         <div class="export-btns">
           <el-button type="primary" @click="copyAccount(exportText)">{{ $t('groupExportCopy') }}</el-button>
           <el-button @click="downloadExport">{{ $t('groupExportDownload') }}</el-button>
@@ -414,6 +424,7 @@ const exportGroup = ref('__all__')
 const exportFormat = ref('email')
 const exportAllUsers = ref(false)
 const exportList = ref([])
+const exportSelected = ref(new Set())
 const multiMode = ref(false)
 const selectedIds = ref(new Set())
 const batchDelLoading = ref(false)
@@ -545,14 +556,24 @@ async function resetFetchApi(item) {
   }
 }
 
-const exportText = computed(() => exportList.value.map(row =>
+function toggleExportSelect(row) {
+  const next = new Set(exportSelected.value)
+  next.has(row.accountId) ? next.delete(row.accountId) : next.add(row.accountId)
+  exportSelected.value = next
+}
+function exportSelectAll() { exportSelected.value = new Set(exportList.value.map(r => r.accountId)) }
+function exportSelectInvert() {
+  exportSelected.value = new Set(exportList.value.filter(r => !exportSelected.value.has(r.accountId)).map(r => r.accountId))
+}
+const exportText = computed(() => exportList.value.filter(row => exportSelected.value.has(row.accountId)).map(row =>
   exportFormat.value === 'link' && row.fetchToken ? `${row.email}----${fetchLink(row.email, row.fetchToken)}` : row.email
 ).join('\n'))
 
 function loadExportList() {
   accountExportGroup(exportGroup.value, exportAllUsers.value).then(res => {
     exportList.value = res.list || []
-  }).catch(() => { exportList.value = [] })
+    exportSelected.value = new Set(exportList.value.map(r => r.accountId))
+  }).catch(() => { exportList.value = []; exportSelected.value = new Set() })
 }
 
 async function openExport() {
@@ -1160,7 +1181,11 @@ path[fill="#ffdda1"] {
   .fetch-email { font-weight: 700; margin-bottom: 10px; word-break: break-all; }
   .fetch-label { font-size: 13px; color: var(--el-text-color-regular); margin-bottom: 6px; }
   .fetch-hint { font-size: 13px; color: #E6A23C; line-height: 1.6; margin-bottom: 10px; }
-  .export-btns { display: flex; gap: 8px; }
+  .export-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .export-select-bar { display: flex; gap: 8px;
+    button { padding: 5px 12px; border: 1px solid var(--el-border-color); border-radius: 999px; background: var(--card-bg); color: var(--el-text-color-regular); font-size: 13px; font-weight: 600; cursor: pointer; } }
+  .export-check-list { max-height: 180px; overflow: auto; border: 1px solid var(--el-border-color-lighter); border-radius: 10px; padding: 6px 10px; }
+  .export-check-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; cursor: pointer; word-break: break-all; }
 
   .scrollbar {
     width: 100%;
