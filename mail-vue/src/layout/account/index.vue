@@ -431,6 +431,7 @@ const exportList = ref([])
 const exportSelected = ref(new Set())
 const searchKeyword = ref('')
 let searchTimer = null
+let listSeq = 0
 function onSearchInput() {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => refresh(), 300)
@@ -811,7 +812,6 @@ function remove(account) {
   });
 }
 
-let listSeq = 0
 function refresh() {
   listSeq++
   loading.value = false
