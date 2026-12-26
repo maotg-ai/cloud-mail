@@ -311,7 +311,7 @@ const accountService = {
 
 	async list(c, params, userId) {
 		await this.ensureGroupColumn(c);
-		let { accountId, size, lastSort, groupName } = params;
+		let { accountId, size, lastSort, groupName, keyword } = params;
 
 		accountId = Number(accountId);
 		size = Number(size);
@@ -332,11 +332,16 @@ const accountService = {
 		const groupCond = groupName === undefined || groupName === null || groupName === '__all__'
 			? undefined
 			: eq(account.groupName, groupName === '__none__' ? '' : String(groupName));
+		const kw = String(keyword ?? '').trim().toLowerCase().slice(0, 100);
+		const kwCond = kw
+			? sql`lower(${account.email}) like ${'%' + kw.replace(/[\\%_]/g, '\\$&') + '%'} escape '\\'`
+			: undefined;
 		return orm(c).select().from(account).where(
 			and(
 				eq(account.userId, userId),
 				eq(account.isDel, isDel.NORMAL),
 				groupCond,
+				kwCond,
 					or(
 						lt(account.sort, lastSort),
 						and(

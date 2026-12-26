@@ -1,7 +1,7 @@
 import http from '@/axios/index.js'
 
-export function accountList(accountId, size, lastSort, groupName) {
-    return http.get('/account/list', {params: {accountId, size, lastSort, groupName}});
+export function accountList(accountId, size, lastSort, groupName, keyword) {
+    return http.get('/account/list', {params: {accountId, size, lastSort, groupName, keyword}});
 }
 
 export function accountAdd(email,token,groupName) {

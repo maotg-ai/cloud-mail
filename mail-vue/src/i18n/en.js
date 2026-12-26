@@ -54,6 +54,8 @@ const en = {
     fetchApiResetSuccess: 'Mailbox token reset; the old link no longer works',
     fetchApiPerAccount: 'This is the mailbox\'s own token; it only reads this mailbox.',
     multiSelect: 'Select',
+    mailboxSearch: 'Search mailbox',
+    mailboxNoMatch: 'No matching mailbox',
     multiSelectExit: 'Exit select',
     selectAllCurrent: 'Select all shown',
     selectInvert: 'Invert',

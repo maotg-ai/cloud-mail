@@ -54,6 +54,8 @@ const zh = {
     fetchApiResetSuccess: '该邮箱令牌已重置，旧链接失效',
     fetchApiPerAccount: '这是该邮箱独立令牌，只能取这个邮箱的邮件，换地址取不了。',
     multiSelect: '多选',
+    mailboxSearch: '搜索邮箱',
+    mailboxNoMatch: '没有匹配的邮箱',
     multiSelectExit: '退出多选',
     selectAllCurrent: '全选当前',
     selectInvert: '反选',

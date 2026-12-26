@@ -34,6 +34,10 @@
         <Icon icon="ion:checkbox-outline" width="14" height="14"/>
         <span>{{ multiMode ? $t('multiSelectExit') : $t('multiSelect') }}</span>
       </button>
+      <el-input v-model="searchKeyword" class="mailbox-search" clearable :placeholder="$t('mailboxSearch')"
+                @input="onSearchInput" @clear="onSearchInput">
+        <template #prefix><Icon icon="ion:search" width="14" height="14"/></template>
+      </el-input>
     </div>
     <div class="select-bar" v-if="multiMode">
       <button type="button" @click="selectAllCurrent">{{ $t('selectAllCurrent') }}</button>
@@ -120,10 +124,10 @@
           <div>{{ $t('noMoreData') }}</div>
         </div>
         <div class="empty" v-if="noLoading && accounts.length === 0">
-          <el-empty :image-size="160" :description="$t('noMailbox')">
+          <el-empty :image-size="160" :description="searchKeyword.trim() ? $t('mailboxNoMatch') : $t('noMailbox')">
             <template #image><EmptyArt /></template>
-            <p class="empty-hint">{{ $t('addMailboxHint') }}</p>
-            <button class="add-mailbox-btn empty-add-btn" type="button" v-perm="'account:add'" @click="add">
+            <p class="empty-hint" v-if="!searchKeyword.trim()">{{ $t('addMailboxHint') }}</p>
+            <button class="add-mailbox-btn empty-add-btn" type="button" v-perm="'account:add'" v-if="!searchKeyword.trim()" @click="add">
               <Icon icon="ion:add" width="20" height="20"/>
               <span>{{ $t('addAccount') }}</span>
             </button>
@@ -425,6 +429,12 @@ const exportFormat = ref('email')
 const exportAllUsers = ref(false)
 const exportList = ref([])
 const exportSelected = ref(new Set())
+const searchKeyword = ref('')
+let searchTimer = null
+function onSearchInput() {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => refresh(), 300)
+}
 const multiMode = ref(false)
 const selectedIds = ref(new Set())
 const batchDelLoading = ref(false)
@@ -801,10 +811,9 @@ function remove(account) {
   });
 }
 
+let listSeq = 0
 function refresh() {
-  if (loading.value) {
-    return
-  }
+  listSeq++
   loading.value = false
   followLoading.value = false
   noLoading.value = false
@@ -877,7 +886,9 @@ function getAccountList() {
   const accountId = accounts.length > 0 ? accounts.at(-1).accountId : 0;
   const lastSort = accounts.length > 0 ? accounts.at(-1).sort : null;
 
-  accountList(accountId, queryParams.size, lastSort, groupFilter.value).then(async list => {
+  const seq = listSeq
+  accountList(accountId, queryParams.size, lastSort, groupFilter.value, searchKeyword.value.trim()).then(async list => {
+    if (seq !== listSeq) return
 
     let end = Date.now();
     let duration = end - start;
@@ -888,7 +899,7 @@ function getAccountList() {
     if (list.length < queryParams.size) {
       noLoading.value = true
     }
-    if (accounts.length === 0) {
+    if (accounts.length === 0 && !searchKeyword.value.trim() && list[0]) {
       accountStore.currentAccount = list[0]
     }
 
@@ -898,6 +909,7 @@ function getAccountList() {
     followLoading.value = false
     first = false
   }).catch(() => {
+    if (seq !== listSeq) return
     loading.value = false
     followLoading.value = false
   })
@@ -1143,6 +1155,14 @@ path[fill="#ffdda1"] {
     flex-wrap: wrap;
     gap: 6px;
     .group-select { flex: 1 1 130px; min-width: 130px; }
+    .mailbox-search { flex: 1 1 120px; min-width: 110px; }
+    .mailbox-search :deep(.el-input__wrapper) {
+      background: var(--card-bg);
+      box-shadow: 0 0 0 1px var(--el-border-color) inset;
+      border-radius: 8px;
+      min-height: 32px;
+    }
+    .mailbox-search :deep(.el-input__inner) { color: var(--el-text-color-primary); font-size: 13px; }
     .group-select :deep(.el-select__wrapper) {
       background: var(--card-bg);
       box-shadow: 0 0 0 1px var(--el-border-color) inset;
